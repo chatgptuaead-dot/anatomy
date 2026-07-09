@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Human Anatomy Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#1a1a2e}
+body{font-family:'DM Sans',sans-serif;color:#c8d0e0;display:flex;flex-direction:column}
+
+#topbar{display:flex;align-items:center;gap:8px;padding:12px 20px;border-bottom:1px solid #252545;background:#1a1a2e;flex-shrink:0}
+#topbar h1{font-family:'DM Serif Display',serif;font-size:19px;color:#fff;margin-right:12px}
+.main-tab{background:transparent;border:1.5px solid #2e2e55;color:#7880a0;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;padding:6px 18px;border-radius:20px;cursor:pointer;transition:all 200ms ease}
+.main-tab.active.skel{background:#e8445a;border-color:#e8445a;color:#fff;box-shadow:0 2px 12px rgba(232,68,90,.35)}
+.main-tab.active.org{background:#00c9a7;border-color:#00c9a7;color:#111;box-shadow:0 2px 12px rgba(0,201,167,.35)}
+.main-tab.active.tis{background:#a78bfa;border-color:#a78bfa;color:#fff;box-shadow:0 2px 12px rgba(167,139,250,.35)}
+.main-tab:not(.active):hover{border-color:#4a4a7a;color:#c8d0e0}
+#legend{display:flex;gap:10px;margin-left:auto;align-items:center}
+.leg{font-size:11px;display:flex;align-items:center;gap:5px;color:#6870a0}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+#content{display:flex;flex:1;overflow:hidden}
+
+#sidebar{width:0;overflow:hidden;background:#1e1e38;border-right:1px solid #252545;transition:width 200ms ease;flex-shrink:0}
+#sidebar.open{width:148px}
+#sidebar-inner{width:148px;padding:10px 7px;display:flex;flex-direction:column;gap:1px}
+#sidebar-inner .sid-head{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#404068;padding:8px 8px 4px;font-weight:600}
+.sys-btn{background:transparent;border:none;color:#7880a0;font-family:'DM Sans',sans-serif;font-size:11.5px;font-weight:500;padding:7px 10px;border-radius:7px;cursor:pointer;text-align:left;width:100%;transition:all 200ms ease;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sys-btn:hover{background:#252548;color:#c8d0e0}
+.sys-btn.active-org{background:rgba(0,201,167,.12);color:#00c9a7}
+.sys-btn.active-tis{background:rgba(167,139,250,.12);color:#a78bfa}
+.tis-cat{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#404068;padding:10px 8px 3px;font-weight:600}
+
+#body-wrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#body-wrap::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 55% 65% at 50% 48%,rgba(50,50,110,.28) 0%,transparent 70%);pointer-events:none}
+#body-svg{height:calc(100vh - 54px);max-height:680px;width:auto;cursor:default}
+
+.bone,.organ,.tzone{cursor:pointer;transition:opacity 200ms ease,filter 200ms ease}
+.bone:hover{filter:brightness(1.4) drop-shadow(0 0 5px rgba(232,68,90,.6))}
+.organ:hover{filter:brightness(1.4) drop-shadow(0 0 5px rgba(0,201,167,.6))}
+.tzone:hover{filter:brightness(1.4) drop-shadow(0 0 5px rgba(167,139,250,.6))}
+.bone.sel{filter:brightness(1.7) drop-shadow(0 0 9px rgba(232,68,90,.9))}
+.organ.sel{filter:brightness(1.7) drop-shadow(0 0 9px rgba(0,201,167,.9))}
+.tzone.sel{filter:brightness(1.7) drop-shadow(0 0 9px rgba(167,139,250,.9))}
+.dim{opacity:.07!important}
+
+#info-panel{width:0;overflow:hidden;background:#20203a;border-left:1px solid #252545;transition:width 220ms ease;flex-shrink:0;position:relative}
+#info-panel.open{width:306px}
+#info-scroll{width:306px;height:100%;overflow-y:auto;padding:22px 20px 32px}
+#info-scroll::-webkit-scrollbar{width:3px}
+#info-scroll::-webkit-scrollbar-thumb{background:#2e2e52;border-radius:4px}
+#close-btn{position:absolute;top:12px;right:12px;background:transparent;border:none;color:#404068;font-size:15px;cursor:pointer;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all 200ms ease;z-index:2}
+#close-btn:hover{background:#2a2a4e;color:#c8d0e0}
+
+.p-name{font-family:'DM Serif Display',serif;font-size:21px;color:#fff;line-height:1.25;margin-bottom:5px}
+.p-badge{display:inline-flex;align-items:center;font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;padding:3px 10px;border-radius:12px;margin-bottom:16px}
+.p-badge.axial{background:rgba(232,68,90,.15);color:#e8445a}
+.p-badge.append{background:rgba(255,159,67,.15);color:#ff9f43}
+.p-badge.org-b{background:rgba(0,201,167,.15);color:#00c9a7}
+.p-badge.tis-b{background:rgba(167,139,250,.15);color:#a78bfa}
+.p-sec{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#404068;font-weight:600;margin:14px 0 5px}
+.p-body{font-size:13px;color:#8890b8;line-height:1.65}
+.p-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.p-tag{font-size:11px;padding:3px 8px;border-radius:10px;background:#252548;color:#7880a0}
+.fact{font-size:12px;color:#7880a0;padding:6px 0;border-bottom:1px solid #252545;line-height:1.55}
+.fact:last-child{border-bottom:none}
+.fact::before{content:'— ';color:#383860}
+
+/* Cell spotlight box */
+.spotlight-box{background:#252545;border-radius:10px;padding:14px;margin-top:4px}
+.spot-name{font-size:14px;font-weight:600;color:#e0e4f4;margin-bottom:3px}
+.spot-lin{font-size:10px;color:#5060a0;margin-bottom:9px;line-height:1.4}
+.spot-row{display:flex;gap:8px;margin-bottom:6px}
+.spot-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#404068;font-weight:600;min-width:54px;padding-top:2px}
+.spot-val{font-size:12px;color:#8890b8;line-height:1.55}
+.spot-fact{margin-top:8px;padding-top:8px;border-top:1px solid #2e2e52;font-size:11.5px;color:#6870a0;line-height:1.55;font-style:italic}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>Anatomy</h1>
+  <button class="main-tab active skel" onclick="switchTab('skeleton',this)">Skeleton</button>
+  <button class="main-tab org"         onclick="switchTab('organs',this)">Organs</button>
+  <button class="main-tab tis"         onclick="switchTab('tissues',this)">Tissues</button>
+  <div id="legend">
+    <span class="leg"><span class="leg-dot" style="background:#e8445a"></span>Axial</span>
+    <span class="leg"><span class="leg-dot" style="background:#ff9f43"></span>Appendicular</span>
+  </div>
+</div>
+
+<div id="content">
+  <div id="sidebar"><div id="sidebar-inner"></div></div>
+
+  <div id="body-wrap">
+  <svg id="body-svg" viewBox="0 0 300 640" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- ══════════ BODY SILHOUETTE ══════════ -->
+    <g fill="#1c1c38" stroke="#282850" stroke-width="0.7">
+      <!-- head -->
+      <path d="M150 8 C172 8 187 25 187 47 C187 62 180 74 169 81 C163 85 156 87 150 87 C144 87 137 85 131 81 C120 74 113 62 113 47 C113 25 128 8 150 8Z"/>
+      <!-- neck -->
+      <path d="M135 82 L135 100 C135 106 142 110 150 110 C158 110 165 106 165 100 L165 82Z"/>
+      <!-- torso -->
+      <path d="M150 104 C142 106 137 104 133 99 C114 100 92 108 80 120 C69 129 66 141 70 156 C74 180 80 208 82 232 C83 252 86 268 92 286 C87 305 85 326 92 348 L208 348 C215 326 213 305 208 286 C214 268 217 252 218 232 C220 208 226 180 230 156 C234 141 231 129 220 120 C208 108 186 100 167 99 C163 104 158 106 150 104Z"/>
+      <!-- L arm (upper+fore+hand) -->
+      <path d="M76 120 C62 127 57 143 60 166 C63 197 67 228 65 256 C64 284 62 316 63 344 C64 372 67 398 74 416 C80 420 88 416 89 405 C91 382 88 356 88 330 C90 298 92 262 91 232 C92 201 90 168 87 148 C85 134 82 124 76 120Z"/>
+      <!-- R arm -->
+      <path d="M224 120 C238 127 243 143 240 166 C237 197 233 228 235 256 C236 284 238 316 237 344 C236 372 233 398 226 416 C220 420 212 416 211 405 C209 382 212 356 212 330 C210 298 208 262 209 232 C208 201 210 168 213 148 C215 134 218 124 224 120Z"/>
+      <!-- L leg (thigh+leg+foot) -->
+      <path d="M94 348 C85 358 83 380 87 408 C91 438 99 460 107 478 C109 496 107 518 107 542 C107 568 109 590 111 606 C112 615 118 620 128 619 L150 618 L150 604 C141 601 133 595 131 585 C129 560 131 538 129 514 C127 488 129 462 133 438 C137 406 139 374 137 352 C130 346 108 344 94 348Z"/>
+      <!-- R leg -->
+      <path d="M206 348 C215 358 217 380 213 408 C209 438 201 460 193 478 C191 496 193 518 193 542 C193 568 191 590 189 606 C188 615 182 620 172 619 L150 618 L150 604 C159 601 167 595 169 585 C171 560 169 538 171 514 C173 488 171 462 167 438 C163 406 161 374 163 352 C170 346 192 344 206 348Z"/>
+      <!-- feet -->
+      <path d="M111 606 C104 610 100 620 105 626 C112 630 128 630 144 627 L150 625 L150 610 C138 610 122 609 111 606Z"/>
+      <path d="M189 606 C196 610 200 620 195 626 C188 630 172 630 156 627 L150 625 L150 610 C162 610 178 609 189 606Z"/>
+    </g>
+
+    <!-- ══════════ SKELETON LAYER ══════════ -->
+    <g id="skel-layer">
+
+      <!-- ▸ THORACIC SPINE (behind rib cage) -->
+      <g id="b-thoracic" class="bone" data-id="thoracic">
+        <rect x="145" y="120" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".9"/>
+        <rect x="145" y="127" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".86"/>
+        <rect x="145" y="134" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".82"/>
+        <rect x="145" y="141" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".78"/>
+        <rect x="145" y="148" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".74"/>
+        <rect x="145" y="155" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".7"/>
+        <rect x="145" y="162" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".66"/>
+        <rect x="145" y="169" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".62"/>
+        <rect x="145" y="176" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".58"/>
+        <rect x="145" y="183" width="10" height="6" rx="2" fill="#c43050" fill-opacity=".54"/>
+        <rect x="145" y="190" width="10" height="7" rx="2" fill="#c43050" fill-opacity=".5"/>
+        <rect x="145" y="198" width="10" height="7" rx="2" fill="#c43050" fill-opacity=".46"/>
+      </g>
+
+      <!-- ▸ LUMBAR SPINE -->
+      <g id="b-lumbar" class="bone" data-id="lumbar">
+        <rect x="143" y="252" width="14" height="9" rx="2.5" fill="#b02840" fill-opacity=".9"/>
+        <rect x="143" y="263" width="14" height="9" rx="2.5" fill="#b02840" fill-opacity=".84"/>
+        <rect x="142" y="274" width="16" height="9" rx="2.5" fill="#b02840" fill-opacity=".78"/>
+        <rect x="142" y="285" width="16" height="9" rx="2.5" fill="#b02840" fill-opacity=".72"/>
+        <rect x="142" y="296" width="16" height="9" rx="2.5" fill="#b02840" fill-opacity=".66"/>
+      </g>
+
+      <!-- ▸ CERVICAL SPINE -->
+      <g id="b-cervical" class="bone" data-id="cervical">
+        <rect x="145" y="106" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".8"/>
+        <rect x="145" y="111" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".76"/>
+        <rect x="145" y="116" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".72"/>
+        <rect x="145" y="121" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".68"/>
+        <rect x="145" y="126" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".64"/>
+        <rect x="145" y="131" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".6"/>
+        <rect x="145" y="136" width="10" height="4.4" rx="1.6" fill="#e8445a" fill-opacity=".56"/>
+      </g>
+
+      <!-- ▸ SACRUM -->
+      <g id="b-sacrum" class="bone" data-id="sacrum">
+        <path d="M138 306 L162 306 L158 336 L150 346 L142 336Z" fill="#e8445a" fill-opacity=".62" stroke="#e8445a" stroke-width=".5"/>
+        <circle cx="145" cy="314" r="1.3" fill="#1c1c38"/><circle cx="155" cy="314" r="1.3" fill="#1c1c38"/>
+        <circle cx="146" cy="322" r="1.2" fill="#1c1c38"/><circle cx="154" cy="322" r="1.2" fill="#1c1c38"/>
+        <circle cx="147" cy="330" r="1.1" fill="#1c1c38"/><circle cx="153" cy="330" r="1.1" fill="#1c1c38"/>
+      </g>
+      <!-- ▸ COCCYX -->
+      <path id="b-coccyx" class="bone" data-id="coccyx" d="M146 346 L154 346 L152 353 L150 356 L148 353Z" fill="#e8445a" fill-opacity=".5"/>
+
+      <!-- ▸ PELVIS (two innominate bones + pubic symphysis) -->
+      <g id="b-pelvis-l" class="bone" data-id="pelvis">
+        <path d="M148 304 C134 302 117 306 105 316 C93 325 87 338 91 350 C95 360 105 365 117 363 C124 368 127 373 135 375 L150 373 L150 304Z" fill="#ff9f43" fill-opacity=".5" stroke="#ff9f43" stroke-width=".7"/>
+        <ellipse cx="124" cy="360" rx="6" ry="8" fill="#1c1c38"/>
+        <circle cx="112" cy="348" r="8.5" fill="none" stroke="#ff9f43" stroke-width="1.4" stroke-opacity=".7"/>
+      </g>
+      <g id="b-pelvis-r" class="bone" data-id="pelvis">
+        <path d="M152 304 C166 302 183 306 195 316 C207 325 213 338 209 350 C205 360 195 365 183 363 C176 368 173 373 165 375 L150 373 L150 304Z" fill="#ff9f43" fill-opacity=".5" stroke="#ff9f43" stroke-width=".7"/>
+        <ellipse cx="176" cy="360" rx="6" ry="8" fill="#1c1c38"/>
+        <circle cx="188" cy="348" r="8.5" fill="none" stroke="#ff9f43" stroke-width="1.4" stroke-opacity=".7"/>
+      </g>
+      <rect id="b-pelvis-sym" class="bone" data-id="pelvis" x="147.5" y="368" width="5" height="8" rx="1.5" fill="#ff9f43" fill-opacity=".55"/>
+
+      <!-- ▸ SCAPULAE (behind rib cage) -->
+      <g id="b-scap-l" class="bone" data-id="scapula">
+        <path d="M92 130 L66 137 L75 187 L92 173Z" fill="#ff9f43" fill-opacity=".42" stroke="#ff9f43" stroke-width=".6"/>
+        <path d="M92 145 L70 150" stroke="#ff9f43" stroke-width="1.4" stroke-opacity=".5"/>
+        <circle cx="92" cy="150" r="4.5" fill="#ff9f43" fill-opacity=".55"/>
+      </g>
+      <g id="b-scap-r" class="bone" data-id="scapula">
+        <path d="M208 130 L234 137 L225 187 L208 173Z" fill="#ff9f43" fill-opacity=".42" stroke="#ff9f43" stroke-width=".6"/>
+        <path d="M208 145 L230 150" stroke="#ff9f43" stroke-width="1.4" stroke-opacity=".5"/>
+        <circle cx="208" cy="150" r="4.5" fill="#ff9f43" fill-opacity=".55"/>
+      </g>
+
+      <!-- ▸ RIB CAGE (10 pairs of curved ribs) -->
+      <g id="b-ribs" class="bone" data-id="ribs" fill="none" stroke="#e8445a" stroke-linecap="round">
+        <path d="M150 130 C132 127 116 131 108 143" stroke-width="2.3" stroke-opacity=".62"/>
+        <path d="M150 140 C129 137 110 143 100 159" stroke-width="2.3" stroke-opacity=".59"/>
+        <path d="M150 151 C126 148 102 156 93 175" stroke-width="2.4" stroke-opacity=".56"/>
+        <path d="M150 162 C124 159 97 169 91 191" stroke-width="2.4" stroke-opacity=".53"/>
+        <path d="M150 173 C122 170 95 183 92 207" stroke-width="2.4" stroke-opacity=".5"/>
+        <path d="M150 185 C122 182 97 197 99 220" stroke-width="2.4" stroke-opacity=".47"/>
+        <path d="M150 196 C125 193 106 210 116 231" stroke-width="2.3" stroke-opacity=".44"/>
+        <path d="M150 206 C128 203 114 219 128 238" stroke-width="2.2" stroke-opacity=".41"/>
+        <path d="M150 216 C132 213 122 227 136 244" stroke-width="2" stroke-opacity=".38"/>
+        <path d="M150 225 C138 223 132 231 141 246" stroke-width="1.8" stroke-opacity=".34"/>
+        <path d="M150 130 C168 127 184 131 192 143" stroke-width="2.3" stroke-opacity=".62"/>
+        <path d="M150 140 C171 137 190 143 200 159" stroke-width="2.3" stroke-opacity=".59"/>
+        <path d="M150 151 C174 148 198 156 207 175" stroke-width="2.4" stroke-opacity=".56"/>
+        <path d="M150 162 C176 159 203 169 209 191" stroke-width="2.4" stroke-opacity=".53"/>
+        <path d="M150 173 C178 170 205 183 208 207" stroke-width="2.4" stroke-opacity=".5"/>
+        <path d="M150 185 C178 182 203 197 201 220" stroke-width="2.4" stroke-opacity=".47"/>
+        <path d="M150 196 C175 193 194 210 184 231" stroke-width="2.3" stroke-opacity=".44"/>
+        <path d="M150 206 C172 203 186 219 172 238" stroke-width="2.2" stroke-opacity=".41"/>
+        <path d="M150 216 C168 213 178 227 164 244" stroke-width="2" stroke-opacity=".38"/>
+        <path d="M150 225 C162 223 168 231 159 246" stroke-width="1.8" stroke-opacity=".34"/>
+      </g>
+
+      <!-- ▸ STERNUM (manubrium + body + xiphoid) -->
+      <g id="b-sternum" class="bone" data-id="sternum" fill="#e8445a">
+        <path d="M141 120 L159 120 L157 141 L143 141Z" fill-opacity=".74"/>
+        <rect x="144" y="141" width="12" height="64" rx="3" fill-opacity=".7"/>
+        <path d="M147 205 L153 205 L151 216 L149 216Z" fill-opacity=".56"/>
+      </g>
+
+      <!-- ▸ CLAVICLES -->
+      <path id="b-clav-l" class="bone" data-id="clavicle" d="M147 126 Q120 118 98 122 Q86 124 79 130" fill="none" stroke="#ff9f43" stroke-width="4.6" stroke-linecap="round" stroke-opacity=".82"/>
+      <path id="b-clav-r" class="bone" data-id="clavicle" d="M153 126 Q180 118 202 122 Q214 124 221 130" fill="none" stroke="#ff9f43" stroke-width="4.6" stroke-linecap="round" stroke-opacity=".82"/>
+
+      <!-- ▸ SKULL (cranium + facial skeleton) -->
+      <g id="b-skull" class="bone" data-id="skull">
+        <path d="M150 12 C170 12 183 26 184 45 C185 57 182 66 177 72 C179 76 178 82 173 85 C170 90 163 92 156 92 L144 92 C137 92 130 90 127 85 C122 82 121 76 123 72 C118 66 115 57 116 45 C117 26 130 12 150 12Z" fill="#e8445a" fill-opacity=".72" stroke="#e8445a" stroke-width="1"/>
+        <ellipse cx="138" cy="55" rx="8.5" ry="7" fill="#1c1c38"/>
+        <ellipse cx="162" cy="55" rx="8.5" ry="7" fill="#1c1c38"/>
+        <path d="M150 64 L145 77 L155 77Z" fill="#1c1c38"/>
+        <rect x="137" y="86" width="26" height="5" rx="2" fill="#e8445a" fill-opacity=".5"/>
+      </g>
+      <!-- ▸ MANDIBLE -->
+      <path id="b-mandible" class="bone" data-id="mandible" d="M127 88 C126 96 130 104 140 108 C146 110 154 110 160 108 C170 104 174 96 173 88 C170 96 162 100 150 100 C138 100 130 96 127 88Z" fill="#e8445a" fill-opacity=".6" stroke="#e8445a" stroke-width=".7"/>
+      <!-- ▸ HYOID -->
+      <path id="b-hyoid" class="bone" data-id="hyoid" d="M140 111 Q150 108 160 111 Q161 115 158 117 Q150 119 142 117 Q139 115 140 111Z" fill="#e8445a" fill-opacity=".62" stroke="#e8445a" stroke-width=".6"/>
+
+      <!-- ▸ LEFT ARM -->
+      <ellipse id="b-hum-hl" class="bone" data-id="humerus" cx="86" cy="150" rx="10.5" ry="9.5" fill="#ff9f43" fill-opacity=".74"/>
+      <path id="b-hum-l" class="bone" data-id="humerus" d="M78 158 C70 158 66 168 68 186 L70 236 C70 246 74 251 82 251 C90 251 94 246 92 236 L94 186 C96 168 92 158 84 158Z" fill="#ff9f43" fill-opacity=".72" stroke="#ff9f43" stroke-width=".6"/>
+      <path id="b-uln-l" class="bone" data-id="ulna" d="M74 253 C70 253 68 257 70 263 C73 296 74 328 74 346 C74 352 78 355 82 353 C85 351 84 345 83 339 C82 308 82 280 82 263 C82 257 79 253 74 253Z" fill="#ff9f43" fill-opacity=".56"/>
+      <path id="b-rad-l" class="bone" data-id="radius" d="M60 258 C57 258 55 262 56 268 C57 296 58 326 58 344 C58 352 62 356 68 356 C72 356 72 350 71 344 C70 314 68 286 66 264 C66 259 63 258 60 258Z" fill="#ff9f43" fill-opacity=".7"/>
+      <g id="b-carp-l" class="bone" data-id="carpals">
+        <ellipse cx="66" cy="360" rx="9" ry="6" fill="#ff9f43" fill-opacity=".72"/>
+      </g>
+      <g id="b-meta-l" class="bone" data-id="metacarpals" stroke="#ff9f43" stroke-width="2.1" stroke-linecap="round" stroke-opacity=".62">
+        <path d="M60 366 L54 388"/><path d="M64 367 L61 390"/><path d="M68 367 L68 391"/><path d="M72 366 L75 389"/><path d="M75 364 L82 382"/>
+      </g>
+      <g id="b-phh-l" class="bone" data-id="phalanges-hand" stroke="#ff9f43" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".5">
+        <path d="M54 390 L50 410"/><path d="M61 392 L59 414"/><path d="M68 393 L68 415"/><path d="M75 391 L79 412"/><path d="M82 384 L89 398"/>
+      </g>
+
+      <!-- ▸ RIGHT ARM -->
+      <ellipse id="b-hum-hr" class="bone" data-id="humerus" cx="214" cy="150" rx="10.5" ry="9.5" fill="#ff9f43" fill-opacity=".74"/>
+      <path id="b-hum-r" class="bone" data-id="humerus" d="M222 158 C230 158 234 168 232 186 L230 236 C230 246 226 251 218 251 C210 251 206 246 208 236 L206 186 C204 168 208 158 216 158Z" fill="#ff9f43" fill-opacity=".72" stroke="#ff9f43" stroke-width=".6"/>
+      <path id="b-uln-r" class="bone" data-id="ulna" d="M226 253 C230 253 232 257 230 263 C227 296 226 328 226 346 C226 352 222 355 218 353 C215 351 216 345 217 339 C218 308 218 280 218 263 C218 257 221 253 226 253Z" fill="#ff9f43" fill-opacity=".56"/>
+      <path id="b-rad-r" class="bone" data-id="radius" d="M240 258 C243 258 245 262 244 268 C243 296 242 326 242 344 C242 352 238 356 232 356 C228 356 228 350 229 344 C230 314 232 286 234 264 C234 259 237 258 240 258Z" fill="#ff9f43" fill-opacity=".7"/>
+      <g id="b-carp-r" class="bone" data-id="carpals">
+        <ellipse cx="234" cy="360" rx="9" ry="6" fill="#ff9f43" fill-opacity=".72"/>
+      </g>
+      <g id="b-meta-r" class="bone" data-id="metacarpals" stroke="#ff9f43" stroke-width="2.1" stroke-linecap="round" stroke-opacity=".62">
+        <path d="M240 366 L246 388"/><path d="M236 367 L239 390"/><path d="M232 367 L232 391"/><path d="M228 366 L225 389"/><path d="M225 364 L218 382"/>
+      </g>
+      <g id="b-phh-r" class="bone" data-id="phalanges-hand" stroke="#ff9f43" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".5">
+        <path d="M246 390 L250 410"/><path d="M239 392 L241 414"/><path d="M232 393 L232 415"/><path d="M225 391 L221 412"/><path d="M218 384 L211 398"/>
+      </g>
+
+      <!-- ▸ LEFT LEG -->
+      <circle id="b-fem-hl" class="bone" data-id="femur" cx="112" cy="348" r="8.5" fill="#ff9f43" fill-opacity=".78"/>
+      <path id="b-fem-l" class="bone" data-id="femur" d="M104 350 C97 350 94 357 98 365 C102 369 106 368 110 366 C114 396 118 432 121 462 C122 474 129 478 134 474 C139 470 136 458 132 446 C128 414 124 384 122 360 C121 354 116 350 104 350Z" fill="#ff9f43" fill-opacity=".72" stroke="#ff9f43" stroke-width=".6"/>
+      <ellipse id="b-pat-l" class="bone" data-id="patella" cx="124" cy="472" rx="9" ry="8" fill="#ff9f43" fill-opacity=".9" stroke="#ff9f43" stroke-width="1"/>
+      <path id="b-tib-l" class="bone" data-id="tibia" d="M118 480 C112 480 108 484 110 494 L112 502 C114 530 116 560 118 584 C118 590 122 594 128 592 C132 590 132 584 131 578 C129 552 128 520 128 496 C128 486 126 480 118 480Z" fill="#ff9f43" fill-opacity=".72" stroke="#ff9f43" stroke-width=".6"/>
+      <path id="b-fib-l" class="bone" data-id="fibula" d="M106 488 C103 488 102 492 103 498 L104 578 C104 588 108 592 111 590 C113 586 112 580 112 574 L111 500 C111 492 110 488 106 488Z" fill="#ff9f43" fill-opacity=".54"/>
+      <g id="b-tars-l" class="bone" data-id="tarsals">
+        <path d="M110 592 C104 592 100 598 102 604 C106 610 118 610 126 606 C130 602 128 594 122 592Z" fill="#ff9f43" fill-opacity=".7"/>
+      </g>
+      <g id="b-mtat-l" class="bone" data-id="metatarsals" stroke="#ff9f43" stroke-width="2" stroke-linecap="round" stroke-opacity=".6">
+        <path d="M104 606 L100 618"/><path d="M110 607 L108 619"/><path d="M116 607 L116 620"/><path d="M121 606 L124 618"/><path d="M125 604 L131 614"/>
+      </g>
+      <g id="b-phf-l" class="bone" data-id="phalanges-foot" fill="#ff9f43" fill-opacity=".48">
+        <circle cx="99" cy="621" r="2"/><circle cx="107" cy="622" r="1.9"/><circle cx="116" cy="623" r="1.9"/><circle cx="125" cy="621" r="1.8"/><circle cx="132" cy="617" r="1.7"/>
+      </g>
+
+      <!-- ▸ RIGHT LEG -->
+      <circle id="b-fem-hr" class="bone" data-id="femur" cx="188" cy="348" r="8.5" fill="#ff9f43" fill-opacity=".78"/>
+      <path id="b-fem-r" class="bone" data-id="femur" d="M196 350 C203 350 206 357 202 365 C198 369 194 368 190 366 C186 396 182 432 179 462 C178 474 171 478 166 474 C161 470 164 458 168 446 C172 414 176 384 178 360 C179 354 184 350 196 350Z" fill="#ff9f43" fill-opacity=".72" stroke="#ff9f43" stroke-width=".6"/>
+      <ellipse id="b-pat-r" class="bone" data-id="patella" cx="176" cy="472" rx="9" ry="8" fill="#ff9f43" fill-opacity=".9" stroke="#ff9f43" stroke-width="1"/>
+      <path id="b-tib-r" class="bone" data-id="tibia" d="M182 480 C188 480 192 484 190 494 L188 502 C186 530 184 560 182 584 C182 590 178 594 172 592 C168 590 168 584 169 578 C171 552 172 520 172 496 C172 486 174 480 182 480Z" fill="#ff9f43" fill-opacity=".72" stroke="#ff9f43" stroke-width=".6"/>
+      <path id="b-fib-r" class="bone" data-id="fibula" d="M194 488 C197 488 198 492 197 498 L196 578 C196 588 192 592 189 590 C187 586 188 580 188 574 L189 500 C189 492 190 488 194 488Z" fill="#ff9f43" fill-opacity=".54"/>
+      <g id="b-tars-r" class="bone" data-id="tarsals">
+        <path d="M190 592 C196 592 200 598 198 604 C194 610 182 610 174 606 C170 602 172 594 178 592Z" fill="#ff9f43" fill-opacity=".7"/>
+      </g>
+      <g id="b-mtat-r" class="bone" data-id="metatarsals" stroke="#ff9f43" stroke-width="2" stroke-linecap="round" stroke-opacity=".6">
+        <path d="M196 606 L200 618"/><path d="M190 607 L192 619"/><path d="M184 607 L184 620"/><path d="M179 606 L176 618"/><path d="M175 604 L169 614"/>
+      </g>
+      <g id="b-phf-r" class="bone" data-id="phalanges-foot" fill="#ff9f43" fill-opacity=".48">
+        <circle cx="201" cy="621" r="2"/><circle cx="193" cy="622" r="1.9"/><circle cx="184" cy="623" r="1.9"/><circle cx="175" cy="621" r="1.8"/><circle cx="168" cy="617" r="1.7"/>
+      </g>
+
+    </g><!-- /skel-layer -->
+
+    <!-- ══════════ ORGANS LAYER ══════════ -->
+    <g id="org-layer" style="display:none">
+
+      <!-- BRAIN -->
+      <g id="o-brain" class="organ" data-id="brain">
+        <path d="M150 20 C168 18 182 30 182 48 C182 62 174 72 160 76 L140 76 C126 72 118 62 118 48 C118 30 132 18 150 20Z" fill="#00c9a7" fill-opacity=".6" stroke="#00c9a7" stroke-width="1.1"/>
+        <path d="M150 21 L150 76" stroke="#0a8f78" stroke-width=".8" stroke-opacity=".5"/>
+        <path d="M132 30 Q140 40 132 50 M168 30 Q160 40 168 50 M126 58 Q136 62 130 68 M174 58 Q164 62 170 68" stroke="#0a8f78" stroke-width=".7" fill="none" stroke-opacity=".45"/>
+        <ellipse cx="150" cy="83" rx="13" ry="6.5" fill="#00c9a7" fill-opacity=".5"/>
+        <path d="M146 82 C146 92 148 100 150 104 C152 100 154 92 154 82Z" fill="#00c9a7" fill-opacity=".55"/>
+      </g>
+      <!-- PITUITARY -->
+      <ellipse id="o-pituitary" class="organ" data-id="pituitary" cx="150" cy="78" rx="4" ry="3.2" fill="#00c9a7" fill-opacity=".92"/>
+
+      <!-- THYROID -->
+      <path id="o-thyroid" class="organ" data-id="thyroid" d="M150 108 C146 104 140 104 138 110 C136 116 139 121 145 120 C149 119 150 115 150 112 C150 115 151 119 155 120 C161 121 164 116 162 110 C160 104 154 104 150 108Z" fill="#00c9a7" fill-opacity=".64" stroke="#00c9a7" stroke-width=".6"/>
+      <!-- THYMUS -->
+      <path id="o-thymus" class="organ" data-id="thymus" d="M144 123 C140 130 140 140 143 149 L149 149 L149 123Z M156 123 C160 130 160 140 157 149 L151 149 L151 123Z" fill="#00c9a7" fill-opacity=".42"/>
+
+      <!-- RIGHT LUNG (patient right = viewer left) -->
+      <path id="o-lung-r" class="organ" data-id="lung" d="M120 126 C104 128 92 140 88 162 C84 186 86 214 95 238 C101 252 113 255 123 250 L125 150 C125 138 125 128 120 126Z" fill="#00c9a7" fill-opacity=".46" stroke="#00c9a7" stroke-width=".7"/>
+      <!-- LEFT LUNG (with cardiac notch) -->
+      <path id="o-lung-l" class="organ" data-id="lung" d="M180 126 C196 128 208 140 212 162 C216 186 214 214 205 238 C199 252 187 255 177 250 L175 220 C182 214 183 206 177 200 L176 150 C175 138 175 128 180 126Z" fill="#00c9a7" fill-opacity=".46" stroke="#00c9a7" stroke-width=".7"/>
+
+      <!-- HEART (apex to patient-left / viewer-right) -->
+      <g id="o-heart" class="organ" data-id="heart">
+        <path d="M148 152 C138 147 128 153 128 165 C128 177 132 191 143 201 C151 207 161 209 167 204 C175 198 177 182 173 169 C171 159 163 151 153 151Z" fill="#00c9a7" fill-opacity=".72" stroke="#00c9a7" stroke-width="1.1"/>
+        <path d="M146 152 C144 146 146 141 150 139 M152 152 C154 145 160 143 164 145 M156 151 C158 146 163 145 167 148" stroke="#00c9a7" stroke-width="2" fill="none" stroke-opacity=".55" stroke-linecap="round"/>
+      </g>
+
+      <!-- LIVER (right upper quadrant = viewer left) -->
+      <path id="o-liver" class="organ" data-id="liver" d="M94 252 C118 248 144 250 150 258 L150 296 C138 300 118 300 104 296 C90 292 84 280 86 266 C88 256 90 252 94 252Z" fill="#00c9a7" fill-opacity=".6" stroke="#00c9a7" stroke-width=".7"/>
+      <!-- STOMACH (patient left = viewer right, J-shape) -->
+      <path id="o-stomach" class="organ" data-id="stomach" d="M156 252 C170 248 185 253 189 266 C193 279 188 292 176 297 C166 301 158 296 158 288 C162 285 168 283 170 277 C172 269 168 259 160 257 C158 255 156 253 156 252Z" fill="#00c9a7" fill-opacity=".56" stroke="#00c9a7" stroke-width=".7"/>
+      <!-- SPLEEN (patient left, far lateral = viewer right) -->
+      <path id="o-spleen" class="organ" data-id="spleen" d="M204 253 C213 255 217 264 214 273 C210 281 201 281 196 274 C192 267 195 256 204 253Z" fill="#00c9a7" fill-opacity=".58"/>
+      <!-- PANCREAS (head viewer-left near midline, tail toward spleen) -->
+      <path id="o-pancreas" class="organ" data-id="pancreas" d="M138 298 C152 291 172 289 190 291 C194 293 193 298 189 299 C170 298 152 300 142 303 C136 304 134 300 138 298Z" fill="#00c9a7" fill-opacity=".52"/>
+
+      <!-- ADRENALS -->
+      <path id="o-adr-r" class="organ" data-id="adrenal" d="M102 275 C106 270 113 272 115 279 C110 283 104 282 102 279Z" fill="#00c9a7" fill-opacity=".7"/>
+      <path id="o-adr-l" class="organ" data-id="adrenal" d="M198 269 C194 264 187 266 185 273 C190 277 196 276 198 273Z" fill="#00c9a7" fill-opacity=".7"/>
+      <!-- KIDNEYS (right lower than left) -->
+      <path id="o-kid-r" class="organ" data-id="kidney" d="M107 281 C118 281 123 292 123 303 C123 314 117 322 108 321 C104 317 103 312 106 307 C102 306 101 296 100 290 C100 285 102 281 107 281Z" fill="#00c9a7" fill-opacity=".54" stroke="#00c9a7" stroke-width=".6"/>
+      <path id="o-kid-l" class="organ" data-id="kidney" d="M193 275 C182 275 177 286 177 297 C177 308 183 316 192 315 C196 311 197 306 194 301 C198 300 199 290 200 284 C200 279 198 275 193 275Z" fill="#00c9a7" fill-opacity=".54" stroke="#00c9a7" stroke-width=".6"/>
+
+      <!-- LARGE INTESTINE (frame) -->
+      <path id="o-lgint" class="organ" data-id="large-intestine" d="M110 360 L108 320 C108 312 114 308 122 308 L178 308 C186 308 192 312 192 320 L190 360 C190 368 184 372 176 373 L158 373 C152 373 149 376 150 382" fill="none" stroke="#00c9a7" stroke-width="10" stroke-opacity=".3" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- SMALL INTESTINE (central coil) -->
+      <g id="o-smint" class="organ" data-id="small-intestine">
+        <path d="M126 314 C112 318 108 334 113 348 C118 362 134 368 150 367 C166 368 182 362 187 348 C192 334 188 318 174 314 C158 310 140 310 126 314Z" fill="#00c9a7" fill-opacity=".4"/>
+        <path d="M124 324 Q140 330 132 342 Q124 352 140 356 M176 324 Q160 330 168 342 Q176 352 160 356 M138 320 Q150 328 150 340 Q150 352 150 360" stroke="#0a8f78" stroke-width="1" fill="none" stroke-opacity=".5"/>
+      </g>
+      <!-- APPENDIX -->
+      <path id="o-appendix" class="organ" data-id="appendix" d="M110 360 C107 366 106 372 109 376" fill="none" stroke="#00c9a7" stroke-width="3.4" stroke-linecap="round" stroke-opacity=".62"/>
+
+      <!-- BLADDER -->
+      <path id="o-bladder" class="organ" data-id="bladder" d="M150 366 C160 366 168 372 168 380 C168 388 160 392 150 392 C140 392 132 388 132 380 C132 372 140 366 150 366Z" fill="#00c9a7" fill-opacity=".54" stroke="#00c9a7" stroke-width=".6"/>
+
+    </g><!-- /org-layer -->
+
+    <!-- ══════════ TISSUE HIGHLIGHT ZONES ══════════ -->
+    <g id="tis-layer" style="display:none">
+      <ellipse class="tzone" data-tzone="brain"   cx="150" cy="50"  rx="34" ry="42" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="lung"    cx="150" cy="188" rx="66" ry="60" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="heart"   cx="150" cy="178" rx="26" ry="30" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="kidney"  cx="150" cy="298" rx="56" ry="24" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="bladder" cx="150" cy="379" rx="24" ry="18" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="gi"      cx="150" cy="336" rx="52" ry="42" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="liver"   cx="118" cy="274" rx="38" ry="30" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="thyroid" cx="150" cy="112" rx="16" ry="12" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="thymus"  cx="150" cy="135" rx="16" ry="16" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="spleen"  cx="205" cy="266" rx="18" ry="18" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="bone"    cx="150" cy="330" rx="128" ry="300" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="muscle"  cx="150" cy="330" rx="118" ry="285" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+      <ellipse class="tzone" data-tzone="skin"    cx="150" cy="330" rx="132" ry="310" fill="#a78bfa" fill-opacity="0" stroke="none"/>
+    </g>
+
+  </svg>
+  </div><!-- /body-wrap -->
+
+  <div id="info-panel">
+    <button id="close-btn" onclick="closePanel()">✕</button>
+    <div id="info-scroll"><div id="info-inner"></div></div>
+  </div>
+</div>
+
+<script>
+const BONES = {
+  skull:{name:'Skull (Cranium)',region:'axial',cls:'Flat + irregular (22 bones)',
+    fns:['Protects the brain','Houses sensory organs','Forms nasal cavity roof','Muscle of mastication attachment'],
+    feats:['8 cranial bones fused by sutures','Foramen magnum — brainstem passage','Temporal bone houses ossicles','Fontanelles present in infants'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Haematopoietic cells (diploe)','Periosteal fibroblasts'],
+    tissues:['Compact bone (outer/inner tables)','Diploë — spongy bone with red marrow','Periosteum (fibrous + osteogenic layers)','Dura mater (inner lining)'],
+    spotlight:{name:'Osteocyte',lin:'MSC → Osteoblast → Osteocyte (terminal differentiation)',
+      look:'Star-shaped, 10–20 μm, long dendritic processes through canaliculi. Sits in an oval lacuna within mineralised matrix.',
+      fn:'Mechanosensor — detects strain and signals bone remodelling via sclerostin (inhibits formation) and RANKL (drives resorption).',
+      fact:'Most abundant bone cell (~95%). Forms ~23 km of canalicular network per cm³ — the largest communication network in the body.'},
+    facts:['22 bones total — 8 cranial, 14 facial — fused by immovable fibrous sutures','Sutures fuse by age 25–30; fontanelles allow cranial moulding during birth','Stapes (in temporal bone) is the smallest bone in the body at just 3.3 mm — smaller than a rice grain; all 3 ossicles are housed in the middle ear cavity','Middle meningeal artery runs in a groove on the temporal bone inner table — rupture in temporal fractures → epidural haematoma (lens-shaped on CT)','Cribriform plate fractures sever olfactory nerve rootlets → permanent anosmia; also risk of CSF rhinorrhoea and meningitis']},
+
+  mandible:{name:'Mandible',region:'axial',cls:'Irregular bone',
+    fns:['Mastication (chewing)','Speech articulation','Houses lower dentition','TMJ — only moving skull joint'],
+    feats:['Only movable skull bone','Body + two rami, condylar + coronoid processes','Mental foramen (nerve/vessels)','Mental protuberance (chin)'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Odontoblasts (dentine)','Cementoblasts (tooth roots)'],
+    tissues:['Compact bone cortex','Cancellous bone (alveolar process)','Periodontal ligament (dense regular CT)','Dental pulp (loose CT + vessels + nerves)'],
+    spotlight:{name:'Odontoblast',lin:'Neural crest → Ectomesenchyme → Odontoblast',
+      look:'Tall columnar cells (25–40 μm) arranged in a palisade along the pulp–dentine border. Each extends a single cytoplasmic process into dentinal tubules.',
+      fn:'Synthesises and secretes predentine (type I collagen + proteoglycans), which mineralises into dentine. Continues producing secondary dentine throughout life.',
+      fact:'Uniquely derived from neural crest cells — making them ectoderm-derived unlike all other bone-forming cells. Their processes can transmit pain signals, explaining dentine hypersensitivity.'},
+    facts:['Strongest, largest facial bone; only unpaired facial bone apart from vomer','TMJ disorders affect 10–15% of population — pain, clicking, restricted opening','Mandibular fractures often need ORIF; condylar fractures can affect facial growth in children','Inferior alveolar nerve block targets the mandibular foramen for dental anaesthesia','Bisphosphonate-related osteonecrosis of the jaw (BRONJ) most commonly affects mandible']},
+
+  hyoid:{name:'Hyoid Bone',region:'axial',cls:'Irregular bone (only bone with no joint)',
+    fns:['Anchors tongue muscles','Supports larynx and pharynx','Enables swallowing (deglutition)','Stabilises airway during speech'],
+    feats:['U-shaped, suspended by stylohyoid ligaments','Body + 2 greater + 2 lesser horns','Only bone not articulating with any other bone','Calcifies progressively from age 30+'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Periosteal fibroblasts'],
+    tissues:['Compact bone shell','Cancellous bone core','Periosteum','Fibrous ligaments'],
+    spotlight:{name:'Periosteal Fibroblast',lin:'MSC → Fibroblast (fibrous periosteal layer)',
+      look:'Spindle-shaped, elongated cell (20–40 μm). Abundant rough ER and Golgi. Embedded in dense collagen fibres of the periosteum.',
+      fn:'Produces the collagen fibres (types I and III) of the periosteum and Sharpey\'s fibres that anchor it to bone. Differentiates into osteoblasts during fracture repair.',
+      fact:'The hyoid is the last bone to complete ossification. Its fracture strongly suggests manual strangulation — it fractures in only 17–76% of homicides by strangulation.'},
+    facts:['Only human bone with no bony joint — purely soft tissue connections','Hyoid fracture is a key forensic finding in strangulation — found in ~33% of cases','Develops from 2nd and 3rd branchial arch cartilages (Reichert\'s and 3rd arch)','During swallowing it elevates ~2 cm and moves anteriorly to open the oesophagus','Calcification makes it visible on lateral neck X-ray from about age 30']},
+
+  cervical:{name:'Cervical Vertebrae (C1–C7)',region:'axial',cls:'Irregular bones',
+    fns:['Head support and movement','Protects cervical spinal cord','Vertebral arteries (C1–C6 foramina)','Neck muscle attachment'],
+    feats:['C1 Atlas: ring-shaped, no body','C2 Axis: dens process allows rotation','C3–C6: bifid spinous processes','C7: vertebra prominens, long non-bifid spine'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Nucleus pulposus cells','Annulus fibrosus fibrochondrocytes'],
+    tissues:['Compact vertebral body cortex','Cancellous vertebral body core','Intervertebral disc (nucleus pulposus + annulus fibrosus)','Posterior longitudinal ligament'],
+    spotlight:{name:'Nucleus Pulposus Cell',lin:'Notochordal remnant → Nucleus pulposus cell (chondrocyte-like)',
+      look:'Large, vacuolated, "physaliphorous" cells in children (50 μm+). In adults replaced by smaller chondrocyte-like cells. Embedded in a gel of aggrecan and water (80–85% water in young adults).',
+      fn:'Maintains the hydrated proteoglycan-rich matrix of the disc core that provides hydraulic shock absorption. Resists compressive loads by osmotic swelling pressure.',
+      fact:'The only adult cells retaining notochordal origin. Disc degeneration begins with loss of nucleus pulposus cell viability and aggrecan, reducing water content — discs lose 20% height from morning to night.'},
+    facts:['C1–C2 fractures (Jefferson/Hangman\'s) are life-threatening — proximity to brainstem','Whiplash most commonly injures C4–C6 via hyperextension–flexion','Vertebral arteries in C1–C6 foramina supply posterior fossa','Cervical spondylosis affects ~85% of people over 60','C3,4,5 keeps the diaphragm alive — phrenic nerve origin mnemonic']},
+
+  sternum:{name:'Sternum',region:'axial',cls:'Flat bone',
+    fns:['Protects heart and great vessels','Rib attachment via costal cartilage','Pec major + SCM attachment','Red marrow in adults'],
+    feats:['Manubrium + body (gladiolus) + xiphoid process','Sternal angle (Louis) at T4/T5','Jugular notch at superior manubrium','Xiphoid calcifies after age 40'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Haematopoietic stem cells','Adipocytes (yellow marrow conversion with age)'],
+    tissues:['Compact bone outer tables','Cancellous bone with active red marrow','Periosteum','Costal cartilage (hyaline) at notches'],
+    spotlight:{name:'Haematopoietic Stem Cell (HSC)',lin:'Mesodermal → Haemangioblast → Haematopoietic stem cell',
+      look:'Small lymphocyte-like cell, 6–8 μm, high nuclear-to-cytoplasm ratio. CD34+, CD38−, Lin−. Rare: 1 per 10,000–100,000 marrow cells.',
+      fn:'Gives rise to ALL blood cells through hierarchical differentiation: myeloid (RBCs, platelets, granulocytes, monocytes) and lymphoid (T, B, NK cells) lineages.',
+      fact:'The sternal marrow biopsy is a standard diagnostic procedure. HSCs are harvested from sternal/iliac marrow or mobilised into blood by G-CSF for stem cell transplantation.'},
+    facts:['Sternal angle (of Louis) at T4/T5 disc: marks 2nd rib articulation (rib counting start), tracheal bifurcation (carina), start/end of aortic arch, and azygous vein draining into SVC','Bone marrow biopsy and aspiration routinely performed here — active red marrow persists in adults','AHA 2020 CPR: compress lower half of sternum, 5–6 cm depth, ≥100/min — not "lower third" (outdated teaching)','Pectus excavatum (sunken chest) and carinatum (pigeon chest) — most common congenital chest wall deformities','Sternal fractures from seatbelt/steering wheel trauma → always exclude myocardial contusion (ECG, troponin)']},
+
+  clavicle:{name:'Clavicle',region:'appendicular',cls:'Long bone (S-shaped)',
+    fns:['Strut linking arm to axial skeleton','Protects subclavian vessels and brachial plexus','Trapezius, deltoid, pec major attachment','Transmits upper limb forces to thorax'],
+    feats:['Only horizontal long bone','Medial: sternoclavicular joint (only true joint connecting arm to axial skeleton)','Lateral: acromioclavicular joint','Forms entirely by intramembranous ossification (no cartilage model)'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Periosteal osteoprogenitors'],
+    tissues:['Compact bone (thick at shaft)','Cancellous bone (minimal)','Periosteum (thick — important for fracture healing)'],
+    spotlight:{name:'Intramembranous Osteoblast',lin:'Neural crest (medial) / Mesoderm (lateral) → MSC → Osteoblast',
+      look:'Cuboidal to columnar, 20–30 μm, basophilic cytoplasm. Lines bone surface in palisade rows. Abundant RER and Golgi for collagen synthesis.',
+      fn:'Directly deposits bone matrix (osteoid) from condensed mesenchyme without a cartilage precursor — the defining feature of intramembranous ossification.',
+      fact:'Only the clavicle and flat skull bones ossify entirely by intramembranous ossification. This makes the clavicle the first bone to ossify in the embryo (week 6) and the last to fuse (mid-20s).'},
+    facts:['Most commonly fractured bone — middle-third/lateral-third junction','First bone to ossify (week 6 embryo), last to fuse (mid-20s)','AC joint dislocation graded I–VI by ligament damage severity','Subclavian vein is posterior to medial clavicle — central line landmark','Neonatal fracture during difficult delivery (shoulder dystocia)']},
+
+  scapula:{name:'Scapula',region:'appendicular',cls:'Flat bone',
+    fns:['Connects arm to clavicle and thorax','Attachment for 17 muscles','Glenoid cavity forms shoulder joint','Wide arm movement via rotation'],
+    feats:['Acromion: shoulder roof','Coracoid: biceps short head / coracobrachialis / pec minor','Glenoid cavity: shallow socket','Spine: trapezius and deltoid attachment'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Synoviocytes (type A and B — glenohumeral joint)'],
+    tissues:['Flat compact bone plates','Thin cancellous core','Articular fibrocartilage (glenoid labrum)','Hyaline cartilage (glenoid cavity surface)'],
+    spotlight:{name:'Type B Synoviocyte (Fibroblast-like)',lin:'MSC → Fibroblast-like synoviocyte (FLS)',
+      look:'Elongated spindle-shaped cells forming a 1–3 cell layer lining the synovial membrane. No basement membrane — directly contact synovial fluid.',
+      fn:'Synthesises hyaluronic acid and lubricin — the major lubricants of synovial fluid. Also produces type I/III collagen for the synovial intima.',
+      fact:'FLS become hyperactivated in rheumatoid arthritis, invading cartilage and bone as "pannus" tissue. They are a primary drug target — anti-TNF biologics suppress their inflammatory signalling.'},
+    facts:['Winged scapula from long thoracic nerve palsy → serratus anterior weakness','Suprascapular notch compression → suprascapular neuropathy','Scapular fractures imply high-energy trauma — check for underlying injuries','Rotator cuff tears most commonly at supraspinatus "critical zone"','Snapping scapula syndrome from scapulothoracic bursitis']},
+
+  ribs:{name:'Ribs (1–12)',region:'axial',cls:'Flat bones',
+    fns:['Protect thoracic organs','Bellows mechanism for ventilation','Intercostal muscle attachment','Red marrow in rib heads'],
+    feats:['True ribs 1–7: own costal cartilage to sternum','False ribs 8–10: costal cartilage joins the cartilage chain of rib 7 (not sternum directly)','Floating ribs 11–12: no anterior attachment — tip is free in muscle','Costal groove on inferior inner surface: VAN order — Vein superior, Artery middle, Nerve inferior'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Chondrocytes (costal cartilage)','Intercostal muscle fibres'],
+    tissues:['Compact bone (shaft)','Cancellous bone with red marrow (head)','Hyaline costal cartilage (ribs 1–7)','Fibrocartilage (ribs 8–10 junction)'],
+    spotlight:{name:'Chondrocyte',lin:'MSC → Chondroblast → Chondrocyte',
+      look:'Round to oval cell, 10–30 μm, in lacunae within the cartilage matrix. Arranged in isogenous groups of 2–8 from a single progenitor. Glycogen-rich cytoplasm.',
+      fn:'Maintains the cartilage matrix — secretes type II collagen, aggrecan (large water-retaining proteoglycan), and link protein. Creates a resilient shock-absorbing matrix.',
+      fact:'Cartilage is completely avascular — chondrocytes rely entirely on diffusion. This limits healing: injured articular cartilage rarely self-repairs, as there is no vascular invasion.'},
+    facts:['3+ fractures severely impair ventilation → splinting → pneumonia','Flail chest: ≥3 ribs each fractured in ≥2 places → paradoxical movement','Needle decompression for tension pneumothorax: 2nd ICS mid-clavicular line','Cervical rib (C7) in ~0.5% → thoracic outlet syndrome','Costochondritis (Tietze) mimics cardiac chest pain']},
+
+  thoracic:{name:'Thoracic Vertebrae (T1–T12)',region:'axial',cls:'Irregular bones',
+    fns:['Protect thoracic spinal cord','Costovertebral joint with ribs','Structural support for thoracic cage','Limited flexion/extension, some rotation'],
+    feats:['Costal facets on body and transverse processes','Long downward-sloping spinous processes','Minimal disc height — restricted movement','T4: sternal angle, aortic arch, carina'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Nucleus pulposus cells','Annulus fibrosus fibrochondrocytes'],
+    tissues:['Compact vertebral cortex','Cancellous body','Intervertebral disc','Yellow ligamentum flavum (elastic CT)'],
+    spotlight:{name:'Annulus Fibrosus Fibrochondrocyte',lin:'MSC → Fibrochondrocyte (mixed fibroblast/chondrocyte phenotype)',
+      look:'Elongated in outer annulus (fibroblast-like); round in inner annulus (chondrocyte-like). Embedded in concentric lamellae of type I collagen fibre bundles.',
+      fn:'Maintains the concentric lamellar collagen architecture of the annulus fibrosus, which constrains the nucleus pulposus and resists torsional and tensile forces.',
+      fact:'Fibres in each successive annular lamella are oriented at alternating ±30° to the vertical — an engineering design that resists multi-directional stress. Disc herniation occurs when annular fibres fail.'},
+    facts:['Thoracic compression fractures: most common osteoporotic fracture','Scheuermann\'s disease: wedging ≥3 consecutive thoracic vertebrae','T4 syndrome causes upper limb paraesthesia','Thoracic disc herniations rare (<1%) — rib cage stabilises','Sympathetic chain runs T1–L2 paravertebral']},
+
+  lumbar:{name:'Lumbar Vertebrae (L1–L5)',region:'axial',cls:'Irregular bones',
+    fns:['Bear most body weight','Protect lumbar cord and cauda equina','Allow flexion, extension, lateral bending','Psoas and back muscle attachment'],
+    feats:['Largest vertebrae','Kidney-shaped bodies, no costal facets','Short horizontal spinous processes','Normal lumbar lordosis (inward curve)'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Nucleus pulposus cells','Annulus fibrosus fibrochondrocytes'],
+    tissues:['Compact bone cortex','Cancellous bone body','Intervertebral disc (largest in spine)','Anterior/posterior longitudinal ligaments'],
+    spotlight:{name:'Nucleus Pulposus Cell',lin:'Notochordal remnant → Nucleus pulposus cell',
+      look:'Large vacuolated chondrocyte-like cell embedded in gel matrix of aggrecan, versican, and water. 80–85% water content in healthy young disc.',
+      fn:'Resists compressive loads via osmotic swelling pressure of the proteoglycan-rich matrix. The gel distributes force evenly across the endplate.',
+      fact:'L4–L5 and L5–S1 discs are the most commonly herniated — they bear the greatest axial load. Disc water content drops throughout the day (you are ~1 cm taller in the morning).'},
+    facts:['L4–L5 and L5–S1 most common herniation sites → sciatica','L4 root → weak knee extension + reduced patellar reflex','Lumbar stenosis → neurogenic claudication in ~250,000 Americans/year','Spondylolisthesis most common at L4–L5 or L5–S1','Cauda equina syndrome: surgical emergency — bilateral weakness + urinary retention']},
+
+  sacrum:{name:'Sacrum',region:'axial',cls:'Irregular bone (5 fused segments)',
+    fns:['Forms posterior pelvis wall','Transmits body weight to hip bones','Protects sacral nerve roots','Ligament and gluteal muscle attachment'],
+    feats:['5 fused sacral vertebrae','Sacral foramina transmit S1–S4 roots','Sacral promontory: obstetric landmark','Sacroiliac joints: strong, limited motion'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Haematopoietic cells'],
+    tissues:['Compact bone shell','Cancellous bone with red marrow','Periosteum','Fibrocartilage (sacroiliac joint)'],
+    spotlight:{name:'Osteoclast',lin:'HSC → Monocyte/macrophage lineage → multinucleated fusion',
+      look:'Giant multinucleated cell, 20–100 μm, 2–20 nuclei. Ruffled border at resorption surface. Clear zone (sealing zone) anchors to bone via αvβ3 integrins.',
+      fn:'Resorbs bone by acidifying the resorption lacuna to pH 4–5 (H⁺-ATPase + chloride channels), then secreting cathepsin K and MMP-9 to digest collagen and dissolve hydroxyapatite.',
+      fact:'Each osteoclast resorbs ~50 μm/day. Bisphosphonates block farnesyl pyrophosphate synthase → unprenylated GTPases → osteoclast apoptosis. Used to treat osteoporosis and bone metastases.'},
+    facts:['Primary ossification centres appear cranial-to-caudal (S1 first); segment FUSION proceeds caudal-to-cranial (S4–S5 first), completing age 18–30','Sacral insufficiency fractures in osteoporotic elderly after minimal trauma — "H-pattern" on bone scan (Honda sign)','Sacral promontory (S1 anterior lip) is the key obstetric pelvimetry landmark for measuring the true conjugate','SI joint dysfunction: common cause of low back + buttock pain — diagnosed by response to SI joint injection','Sacral chordoma arises from notochordal remnants — most common primary sacral tumour; slow-growing but locally aggressive']},
+
+  coccyx:{name:'Coccyx',region:'axial',cls:'Irregular vestigial bone (3–5 fused)',
+    fns:['Gluteus maximus and pelvic floor attachment','Coccygeal ligament anchor','Weight support when seated'],
+    feats:['Rudimentary vertebral remnant','Articulates with sacrum','Variable — may be mobile or fused','Anococcygeal body attachment'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Periosteal fibroblasts'],
+    tissues:['Compact bone','Periosteum','Fibrous sacrococcygeal ligament'],
+    spotlight:{name:'Periosteal Fibroblast',lin:'MSC → Fibroblast (outer fibrous periosteal layer)',
+      look:'Spindle-shaped, elongated, embedded in dense type I collagen network. Less metabolically active than osteoblasts.',
+      fn:'Maintains the fibrous periosteal envelope. Provides osteoprogenitor cells (inner cambium layer) that activate during fracture repair.',
+      fact:'The coccyx is a vestigial tail structure — humans retain a caudal signalling centre embryologically, which regresses. Tail-like appendages in neonates result from failed regression.'},
+    facts:['Coccydynia 5× more common in women — after childbirth or fall','Vestigial tail — remnant of ancestral caudal vertebrae','Treated conservatively with donut cushion; coccygectomy rarely needed','Waldeyer\'s fascia attaches rectum to presacral fascia near coccyx','Chordoma can arise from coccygeal notochordal remnants']},
+
+  pelvis:{name:'Pelvis (Hip Bones)',region:'appendicular',cls:'Irregular flat bones',
+    fns:['Transfers weight to lower limbs','Protects pelvic viscera','Lower limb muscle attachment','Birth canal in females'],
+    feats:['Ilium + ischium + pubis meet at the Y-shaped triradiate cartilage; triradiate closes ~14–16 yrs; acetabular rim ossification complete by ~25','Acetabulum: hemispherical socket, deepened by fibrocartilaginous labrum, housing the femoral head','Greater sciatic foramen: sciatic nerve, superior/inferior gluteal NVB; lesser: pudendal NVB','Pubic symphysis: secondary cartilaginous joint (fibrocartilage disc) — widens up to 9 mm during pregnancy'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Haematopoietic stem cells (iliac crest)','Synoviocytes (hip joint)'],
+    tissues:['Compact bone cortex','Cancellous bone with abundant red marrow','Hyaline cartilage (acetabular surface)','Fibrocartilage (acetabular labrum, pubic symphysis)'],
+    spotlight:{name:'Haematopoietic Stem Cell (HSC)',lin:'Mesodermal → HSC (CD34+, CD38−, Lin−)',
+      look:'Small, 6–8 μm, resembles lymphocyte. High nuclear-to-cytoplasm ratio. Self-renewing and multipotent.',
+      fn:'Generates all blood cell lineages for life. Iliac crest marrow is the primary harvest site for bone marrow transplantation.',
+      fact:'The iliac crest contains the highest density of HSCs accessible without general anaesthesia. Posterior superior iliac spine (PSIS) is the standard biopsy site.'},
+    facts:['Pelvic fractures can cause >3 L haemorrhage — major emergency','Iliac crest: primary site for bone marrow biopsy and bone graft','Female gynaecoid pelvis wider, shallower than male android pelvis','Total hip arthroplasty is one of the most successful surgical procedures','PID adhesions affect tubal fertility']},
+
+  humerus:{name:'Humerus',region:'appendicular',cls:'Long bone',
+    fns:['Forms upper arm','Glenohumeral joint (proximal)','Elbow joint (distal)','13 muscle attachments'],
+    feats:['Head: articulates with glenoid cavity','Greater/lesser tubercles: rotator cuff','Bicipital groove: long head biceps','Spiral (radial) groove: radial nerve'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Haematopoietic cells (proximal medullary cavity)'],
+    tissues:['Compact diaphysis cortex','Cancellous metaphysis with red marrow','Hyaline articular cartilage (head)','Periosteum'],
+    spotlight:{name:'Osteoblast',lin:'MSC → Osteoprogenitor → Osteoblast',
+      look:'Cuboidal to columnar, 20–30 μm, basophilic. Lines bone surface as palisade layer. Rich in RER and Golgi. Alkaline phosphatase on surface.',
+      fn:'Synthesises type I collagen osteoid and orchestrates mineralisation by concentrating calcium and phosphate, secreting alkaline phosphatase that cleaves pyrophosphate inhibitors.',
+      fact:'~10–15% of osteoblasts become embedded as osteocytes; the rest undergo apoptosis or become flat bone-lining cells. Serum ALP is a clinical marker of osteoblast activity.'},
+    facts:['Radial nerve palsy (wrist drop) from mid-shaft spiral groove fracture','Proximal humerus: 3rd most common osteoporotic fracture','Supracondylar fractures in children risk anterior interosseous nerve + brachial artery','Terrible triad: elbow dislocation + radial head + coronoid fractures','Avascular necrosis complicates humeral head fractures — disrupts blood supply']},
+
+  radius:{name:'Radius',region:'appendicular',cls:'Long bone',
+    fns:['Lateral forearm (thumb side)','Primary wrist weight-bearing bone','Rotates around ulna for pronation/supination','Radiocarpal joint: scaphoid and lunate'],
+    feats:['Radial head: capitellum + proximal ulna','Radial tuberosity: biceps insertion','Styloid process: lateral wrist','Lister\'s tubercle: extensor tendon guide'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Periosteal cells'],
+    tissues:['Compact bone cortex','Cancellous distal radius (high trabecular density)','Periosteum','Articular hyaline cartilage (wrist)'],
+    spotlight:{name:'Osteoblast',lin:'MSC → Osteoprogenitor → Osteoblast',
+      look:'Cuboidal cells lining bone trabeculae. Basophilic cytoplasm packed with RER. Surface-display of alkaline phosphatase.',
+      fn:'Builds the dense trabecular network of the distal radius metaphysis. This region is a common fracture site because the cancellous-to-cortical ratio increases dramatically near the wrist.',
+      fact:'Distal radius fractures are the most common fractures treated by orthopaedic surgeons. Peak incidence: pre-menopausal women and the elderly — bone density loss doubles fracture risk.'},
+    facts:['Colles\' fracture: most common adult fracture — dorsal angulation, "dinner fork"','Smith\'s fracture: volar angulation — fall on flexed wrist','Radial head fracture: most common elbow fracture in adults','Galeazzi: distal radius fracture + DRUJ dislocation','Radial artery at wrist: standard pulse and ABG site']},
+
+  ulna:{name:'Ulna',region:'appendicular',cls:'Long bone',
+    fns:['Medial forearm (little finger side)','Primary forearm rotation axis','Humeroulnar joint: elbow stability','Forearm muscle attachment'],
+    feats:['Olecranon: triceps insertion — point of elbow','Coronoid process: resists posterior dislocation','Trochlear notch: wraps humeral trochlea','Ulnar styloid: medial wrist'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Periosteal cells'],
+    tissues:['Compact bone cortex','Cancellous bone','Periosteum','Fibrous interosseous membrane (with radius)'],
+    spotlight:{name:'Periosteal Osteoprogenitor',lin:'MSC → Periosteal osteoprogenitor (cambium layer)',
+      look:'Flattened to cuboidal cells in the inner cambium layer of periosteum. Quiescent normally; rapidly activate and proliferate after fracture.',
+      fn:'Primary source of osteoblasts during periosteal new bone formation and fracture callus. Can also produce chondrocytes during endochondral repair.',
+      fact:'The ulna\'s periosteum is the thickest in the forearm. After fracture, periosteal osteoprogenitors produce the subperiosteal callus within 48–72 hours — the earliest radiographic sign of healing.'},
+    facts:['Olecranon fractures from direct blow or triceps avulsion','Monteggia: proximal ulna + radial head dislocation','Ulnar nerve posterior to medial epicondyle — vulnerable in elbow injuries','Cubital tunnel syndrome: ring and little finger paraesthesia','Nightstick fracture: isolated ulnar shaft from blocking a blow']},
+
+  carpals:{name:'Carpal Bones (8)',region:'appendicular',cls:'Short bones',
+    fns:['Form wrist joint complex','Complex multiplanar wrist movement','Transmit forces from hand to forearm','Form carpal tunnel floor/walls'],
+    feats:['Proximal row: scaphoid, lunate, triquetrum, pisiform','Distal row: trapezium, trapezoid, capitate, hamate','Scaphoid: most commonly fractured','Hook of hamate: canal of Guyon wall'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Synoviocytes (intercarpal joints)'],
+    tissues:['Compact bone shell','Cancellous bone core','Hyaline articular cartilage','Synovial membrane (intercarpal joints)'],
+    spotlight:{name:'Type A Synoviocyte (Macrophage-like)',lin:'Monocyte lineage → Type A synoviocyte',
+      look:'Rounded with dendritic processes, 10–15 μm. CD68+, CD14+. Similar to tissue macrophage. Not basally situated — intermixed with type B cells.',
+      fn:'Phagocytoses debris from synovial fluid (cartilage fragments, crystals, dead cells). Presents antigens and coordinates synovial immune surveillance.',
+      fact:'Type A synoviocytes become hyperactivated in crystal arthropathies (gout, pseudogout) and RA — secreting IL-1, TNF, and IL-6 that propagate joint inflammation. Target of anti-IL-1 therapy (anakinra).'},
+    facts:['Scaphoid retrograde blood supply → proximal pole fractures risk AVN','Mnemonic: "Some Lovers Try Positions That They Can\'t Handle"','Carpal tunnel syndrome: most common peripheral nerve entrapment (3%)','Lunate dislocation → acute carpal tunnel compression','Kienbock\'s disease: lunate AVN — young males, dominant wrist']},
+
+  metacarpals:{name:'Metacarpal Bones (5)',region:'appendicular',cls:'Miniature long bones',
+    fns:['Form the palm','Intrinsic hand muscle attachment','MCP joints with phalanges','Support hand arch system'],
+    feats:['5 metacarpals (I–V)','1st: shorter, broader, saddle CMC joint','Metacarpal heads = knuckles','Deep transverse MC ligament connects II–V heads'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Intrinsic hand muscle fibres (nearby)'],
+    tissues:['Compact bone cortex','Cancellous metaphysis','Hyaline articular cartilage (MCP)','Palmar plate fibrocartilage (MCP)'],
+    spotlight:{name:'Osteoblast',lin:'MSC → Osteoprogenitor → Osteoblast',
+      look:'Cuboidal cells lining the endosteum and periosteum. More active at metaphyses where bone turnover is highest.',
+      fn:'Continuously maintains the miniature long bone architecture of metacarpals, balancing periosteal apposition with endosteal resorption.',
+      fact:'Boxer\'s fracture (5th MC neck) often heals acceptably with up to 40° angulation — the MCP joint accommodates. The 2nd MC has least tolerance for angulation due to immobile CMC joint.'},
+    facts:['Boxer\'s fracture: 5th MC neck from punching','Bennett\'s: intra-articular 1st MC base fracture-dislocation','Rolando\'s: comminuted Bennett\'s — worse prognosis','1st CMC joint: greatest ROM in hand — critical for pinch','Dupuytren\'s: palmar fascia nodules → 4th/5th finger contracture']},
+
+  'phalanges-hand':{name:'Hand Phalanges (14)',region:'appendicular',cls:'Miniature long bones',
+    fns:['Skeleton of fingers and thumb','Flexor/extensor tendon attachment','Interphalangeal joints','Fine motor control — grip and manipulation'],
+    feats:['3 per finger (proximal/middle/distal) + 2 for thumb','DIP joints: Heberden\'s nodes in OA','PIP joints: most often injured finger joint','Distal phalanges: nail bed and sensory pulp'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Nail matrix keratinocytes (distal phalanx)'],
+    tissues:['Compact bone cortex','Cancellous bone','Nail matrix epithelium','Flexor/extensor tendon fibrocartilage (enthesis)'],
+    spotlight:{name:'Nail Matrix Keratinocyte',lin:'Epidermal stem cell → Nail matrix keratinocyte',
+      look:'Cuboidal to columnar cells in the germinal matrix deep to the nail fold. Produce hard α-keratin (nail plate). No melanosomes in most cells.',
+      fn:'Differentiate into onychocytes that fill with hard keratin, forming the nail plate that grows ~3 mm/month (fingernails) by continuous proximal-to-distal migration.',
+      fact:'The nail plate intimately overlies the distal phalanx periosteum — subungual haematoma can mask a distal phalanx fracture. Nail regrowth takes ~6 months for fingernails, ~18 months for toenails.'},
+    facts:['Mallet finger: extensor avulsion from distal phalanx → cannot extend DIP','Jersey finger: FDP avulsion → cannot flex DIP','Boutonnière: PIP flexion + DIP hyperextension — central slip injury','Swan neck: PIP hyperextension + DIP flexion — hallmark of RA','Heberden\'s (DIP) and Bouchard\'s (PIP) nodes = osteoarthritis']},
+
+  femur:{name:'Femur',region:'appendicular',cls:'Long bone (largest in body)',
+    fns:['Largest and strongest bone','Hip joint (proximal) + knee joint (distal)','23 muscle attachments','Primary lower limb weight-bearing'],
+    feats:['Head: 2/3 sphere, articulates with acetabulum','Neck–shaft angle ~126°','Greater and lesser trochanters: major muscle attachments','Linea aspera: posterior longitudinal ridge'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Haematopoietic stem cells (proximal femur)','Synoviocytes (hip and knee)'],
+    tissues:['Thick compact cortex (diaphysis)','Cancellous bone with red marrow (proximal)','Hyaline articular cartilage (head, condyles)','Fibrocartilage (menisci — distal femur relationship)'],
+    spotlight:{name:'Osteoclast',lin:'HSC → Monocyte → Multinucleated osteoclast',
+      look:'Giant cell 20–100 μm, 2–20 nuclei. Ruffled border at resorption surface. Lysosome-rich cytoplasm. TRAP (tartrate-resistant acid phosphatase) positive.',
+      fn:'Excavates Howship\'s lacunae in trabecular bone of femoral head. Remodels the femoral neck trabecular architecture — Ward\'s triangle is a naturally weak area with fewer trabeculae.',
+      fact:'Ward\'s triangle in the femoral neck is the zone of least trabecular density — the origin of most osteoporotic femoral neck fractures. DXA bone density at this site predicts fracture risk.'},
+    facts:['Hip fractures: ~250,000/year in USA, 20–30% 1-year mortality','Femoral head: medial and lateral circumflex femoral arteries — disrupted in intracapsular fractures','Intracapsular neck fractures → high AVN risk','Garden classification guides subcapital fracture management','Femur elongates ~1.5 mm/day in distraction osteogenesis (Ilizarov)']},
+
+  patella:{name:'Patella',region:'appendicular',cls:'Sesamoid bone (largest in body)',
+    fns:['Increases quadriceps mechanical advantage 30–50%','Protects knee anteriorly','Reduces Q-tendon/femur friction','Transmits force to patellar tendon'],
+    feats:['Embedded in quadriceps tendon','Medial and lateral articular facets','Thickest cartilage in body (up to 7 mm)','Ossification centre appears age 3–5'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Chondrocytes (thickest articular cartilage)'],
+    tissues:['Compact bone shell','Hyaline articular cartilage (unusually thick)','Fibrous quadriceps tendon (proximal)','Patellar tendon fibrocartilage (distal enthesis)'],
+    spotlight:{name:'Chondrocyte (Articular)',lin:'MSC → Chondroblast → Articular chondrocyte',
+      look:'Round, 10–20 μm, in lacunae. Surrounded by territorial matrix rich in type II collagen and aggrecan. Superficial zone cells are flat; deep zone cells are columnar.',
+      fn:'Maintains the 7 mm thick articular cartilage of the patella — the thickest in the human body. Resists the enormous compressive forces (3–4× body weight during stair climbing).',
+      fact:'Patellar cartilage is the most commonly damaged articular cartilage. Grade IV chondral lesions (bone exposed) are found in >10% of arthroscopic procedures. Cartilage has no intrinsic healing capacity.'},
+    facts:['Patellofemoral pain syndrome (runner\'s knee): most common knee complaint in young adults','Patellar dislocation: lateral in 97% — medial retinaculum tears','Bipartite patella in ~2% — can mimic fracture on X-ray','Displaced fractures (>3 mm) require surgical fixation','Q-angle >20° in females increases dislocation risk']},
+
+  tibia:{name:'Tibia',region:'appendicular',cls:'Long bone',
+    fns:['Primary lower leg weight-bearer','Knee joint (proximal) + ankle (distal)','Tibial tuberosity: patellar tendon','Medial ankle stability'],
+    feats:['Tibial plateau: medial and lateral condyles','Tibial tuberosity: patellar tendon attachment','Subcutaneous medial surface: the "shin"','Medial malleolus: inner ankle mortise wall'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Meniscal fibrochondrocytes','Synoviocytes'],
+    tissues:['Thick compact diaphysis (no posterior muscle coverage)','Cancellous metaphysis with red marrow','Hyaline tibial plateau cartilage','Fibrocartilage menisci (resting on plateau)'],
+    spotlight:{name:'Meniscal Fibrochondrocyte',lin:'MSC → Fibrochondrocyte (mixed fibroblast/chondrocyte)',
+      look:'Oval to round cells, 10–20 μm, embedded in fibrocartilage matrix. Express both collagen type I (outer fibrous zone) and type II (inner fibrocartilage zone).',
+      fn:'Maintains the meniscal fibrocartilage matrix that deepens the tibial plateau, distributes load, provides stability, and lubricates the knee joint.',
+      fact:'Only the outer one-third of the meniscus is vascularised (red zone) — tears in this zone can heal. Inner white zone tears cannot heal and often require surgical trimming or replacement.'},
+    facts:['Tibial shaft: most common long bone fracture — high compartment syndrome risk','Osgood-Schlatter: tibial tuberosity apophysitis in adolescents','Tibial plateau fracture (Schatzker) from axial loading in crashes','Anterior compartment most at risk post-fracture','Toddler\'s fracture: undisplaced spiral tibial fracture in children 1–3']},
+
+  fibula:{name:'Fibula',region:'appendicular',cls:'Long bone',
+    fns:['Lateral ankle stability','Peroneal muscle attachment (eversion)','Lateral malleolus: outer ankle mortise','Non-primary weight-bearer (15%)'],
+    feats:['Thin slender lateral leg bone','Head: common peroneal nerve winds here','Interosseous membrane to tibia','Lateral malleolus 1 cm more distal than medial'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Periosteal cells'],
+    tissues:['Compact bone cortex','Minimal cancellous bone','Thick periosteum (important for harvest)','Fibrous interosseous membrane'],
+    spotlight:{name:'Periosteal Osteoblast',lin:'MSC → Periosteal osteoprogenitor → Osteoblast',
+      look:'Cuboidal cells in the inner cambium periosteum. Activated by injury and mechanical stress. Express RUNX2 and osterix transcription factors.',
+      fn:'Produces the cortical bone shell of the fibular diaphysis. During free fibula flap surgery, the periosteum is preserved to allow regeneration at the donor site.',
+      fact:'The fibula can be harvested as a 25–30 cm vascularised bone flap while the donor site retains function. Its periosteum regenerates new bone, and the remaining fibula maintains ankle stability.'},
+    facts:['Common peroneal nerve palsy (foot drop) from fibular head fracture','Fibula free flap: gold standard for mandibular reconstruction','Weber ankle fracture classification: A (below), B (at), C (above) syndesmosis','Weber A lateral malleolus: most common ankle fracture','Maisonneuve: medial ankle injury + proximal fibula fracture — easily missed']},
+
+  tarsals:{name:'Tarsal Bones (7)',region:'appendicular',cls:'Short bones',
+    fns:['Form ankle and hindfoot/midfoot','Transfer body weight leg → foot','Inversion/eversion and plantar/dorsiflexion','Intrinsic foot muscle and ligament attachment'],
+    feats:['Calcaneus: largest tarsal, Achilles insertion','Talus: no muscle attachment, receives full weight','Navicular, cuboid, 3 cuneiforms','Sustentaculum tali: shelf supporting talus'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Synoviocytes (subtalar, midtarsal joints)'],
+    tissues:['Compact bone shell','Cancellous bone (calcaneus: large trabecular spaces)','Hyaline articular cartilage','Dense CT ligaments (spring ligament, etc.)'],
+    spotlight:{name:'Synoviocyte (Type B)',lin:'MSC → Fibroblast-like synoviocyte',
+      look:'Spindle-shaped, forming the inner synovial lining. Secrete hyaluronan that lubricates the subtalar and midtarsal joints during complex foot movements.',
+      fn:'Maintains synovial fluid viscosity in the subtalar joint — critical for inversion/eversion mobility during walking on uneven terrain.',
+      fact:'The subtalar joint complex allows ~40° of inversion and ~20° of eversion. Its synoviocytes are stressed by every step on uneven ground — subtalar arthritis causes severe functional disability.'},
+    facts:['Calcaneal fractures: 60% of tarsal fractures — always check spine','Talus AVN complicates displaced talar neck fractures (Hawkins)','Lisfranc injury (tarsometatarsal dislocation): catastrophic if missed','Plantar fasciitis: calcaneal origin of plantar fascia','Köhler\'s disease: navicular AVN in children 3–7']},
+
+  metatarsals:{name:'Metatarsal Bones (5)',region:'appendicular',cls:'Miniature long bones',
+    fns:['Form body of the foot','MTP joints with phalanges','Lever arm for push-off during gait','Support transverse and longitudinal foot arches'],
+    feats:['5 metatarsals (I–V)','1st metatarsal: widest, bears most weight','5th styloid process: peroneus brevis insertion','Metatarsal heads: "ball of the foot"'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Plantar fascia fibroblasts'],
+    tissues:['Compact bone cortex','Cancellous metaphysis','Hyaline articular cartilage (MTP)','Plantar plate fibrocartilage'],
+    spotlight:{name:'Plantar Fascia Fibroblast',lin:'MSC → Fibroblast (dense regular CT)',
+      look:'Spindle-shaped cells aligned between tightly packed parallel type I collagen bundles. Produce and maintain the fascia under continuous tensile load.',
+      fn:'Synthesises and maintains the dense collagen fibres of the plantar fascia — the main static support of the medial longitudinal arch. Under 1.3–2× body weight tension during walking.',
+      fact:'Plantar fasciitis involves fibroblast proliferation and collagen degeneration (fasciosis) rather than true inflammation. PRP (platelet-rich plasma) injections stimulate fibroblast collagen synthesis for recalcitrant cases.'},
+    facts:['March fracture: stress fracture of 2nd/3rd metatarsal — military recruits, runners','Jones fracture: 5th MT shaft — poor healing due to watershed vascular zone','Dancer\'s fracture: spiral 5th MT from plantar flexion inversion','Freiberg\'s infraction: 2nd metatarsal head AVN in young females','Morton\'s neuroma: perineural fibrosis in 3rd web space']},
+
+  'phalanges-foot':{name:'Foot Phalanges (14)',region:'appendicular',cls:'Miniature long bones',
+    fns:['Bony framework of toes','Push-off leverage in gait','Balance and proprioception','Load distribution in stance'],
+    feats:['3 per toe except hallux (2)','Hallux: 40–60% of push-off force','Sesamoids under 1st MTP in FHB','Lateral 4 toes: less mobile than fingers'],
+    cells:['Osteoblasts','Osteoclasts','Osteocytes','Nail matrix keratinocytes','Pacinian corpuscle cells'],
+    tissues:['Compact bone cortex','Nail matrix epithelium','Plantar pad fibrocartilage','Sesamoid fibrocartilage (1st MTP)'],
+    spotlight:{name:'Pacinian Corpuscle Cell',lin:'Neural crest → Schwann cell-derived lamellar cell',
+      look:'Concentric lamellae of flattened cells (20–70 lamellae) surrounding a central unmyelinated nerve ending. Resembles a cross-section of an onion. 1–4 mm diameter.',
+      fn:'Detects deep pressure, vibration (200–300 Hz), and rapid deformation. Dense in foot soles — provides proprioceptive feedback critical for balance and gait.',
+      fact:'Diabetic peripheral neuropathy destroys Pacinian and Meissner\'s corpuscles — loss of pressure and vibration sense leads to undetected plantar ulcers. Testing with a 10g monofilament detects this at-risk foot.'},
+    facts:['Hallux valgus (bunion): 10× more common in women — ill-fitting footwear','Sesamoid fractures under 1st MTP: exquisite tenderness in dancers and runners','Hammer toe: fixed PIP flexion from ill-fitting shoes','Claw toe: MTP hyperextension + IP flexion — intrinsic muscle weakness','Diabetic ulcers preferentially develop over metatarsal heads and toe tips']}
+};
+
+const ORGANS = {
+  brain:{name:'Brain',sys:'Nervous',
+    fns:['Central processing of all sensory input','Motor control and coordination','Higher cognition: memory, language, reasoning','Autonomic regulation of homeostasis','Emotional processing and consciousness'],
+    cells:['Neurons (~86 billion)','Astrocytes (metabolic support, BBB)','Oligodendrocytes (CNS myelin)','Microglia (brain-resident macrophages)','Ependymal cells (CSF production)'],
+    tissues:['Cerebral cortex (grey matter)','White matter tracts','Limbic system','Brainstem','Cerebellum'],
+    spotlight:{name:'Neuron',lin:'Neural stem cell → Neuroblast → Mature neuron',
+      look:'Highly variable: 4–100 μm soma with dendrites and a single axon (up to 1 m long). Prominent nucleolus. Nissl substance (RER) in soma and dendrites but not axon.',
+      fn:'Receives input via dendrites and synapses, integrates signals in the soma, and transmits action potentials along the axon. One cortical neuron may receive >10,000 synaptic inputs.',
+      fact:'Neurons are post-mitotic — most cannot divide after birth. Yet the brain is plastic: 700 new neurons form per day in the adult hippocampus (dentate gyrus), a process suppressed by stress and enhanced by exercise.'},
+    facts:['Brain: ~1.4 kg, uses 20% of the body\'s O₂ and glucose despite being only 2% of body weight — neurons have no glycogen reserve; 10-second unconsciousness after blood flow stops','Stroke: 2nd leading cause of death and leading cause of disability globally — "BE-FAST" (Balance, Eyes, Face, Arm, Speech, Time)','Blood–brain barrier (tight junctions between brain endothelial cells + astrocyte end-feet) blocks most drugs — challenge for CNS pharmacology','Adult hippocampal neurogenesis (~700 new neurons/day in dentate gyrus) is documented in rodents; evidence in humans remains actively contested (Sorrells 2018 vs Boldrini 2018)','Alzheimer\'s: >55 million worldwide — amyloid-β plaques (extracellular) and hyperphosphorylated tau neurofibrillary tangles (intracellular)']},
+
+  pituitary:{name:'Pituitary Gland',sys:'Endocrine / Nervous',
+    fns:['Master endocrine gland — regulated by hypothalamus','Anterior: GH, TSH, ACTH, FSH, LH, prolactin','Posterior: stores and releases ADH and oxytocin','Controls thyroid, adrenals, and gonads'],
+    cells:['Somatotrophs (GH)','Corticotrophs (ACTH)','Thyrotrophs (TSH)','Gonadotrophs (FSH/LH)','Lactotrophs (prolactin)','Pituicytes (posterior — glial)'],
+    tissues:['Adenohypophysis (anterior — glandular epithelium)','Neurohypophysis (posterior — neural tissue)','Pars intermedia (vestigial in adults)'],
+    spotlight:{name:'Somatotroph',lin:'Anterior pituitary progenitor → Somatotroph (GH5 gene)',
+      look:'Acidophilic cells, ~15% of anterior pituitary cells. Large secretory granules (350–500 nm). Stimulated by GHRH; inhibited by somatostatin.',
+      fn:'Synthesises and secretes growth hormone (GH) — a 191 amino acid peptide that acts on liver (IGF-1 production) and directly on bone, muscle, and adipose tissue.',
+      fact:'Somatotroph adenomas cause acromegaly in adults (jaw enlargement, hand/foot growth, organ enlargement). The jaw is often the first noticed change — acromegaly is frequently diagnosed by a dentist.'},
+    facts:['Pea-sized (~0.5 g) yet controls thyroid, adrenals, gonads, and growth','Pituitary adenomas: ~15% of intracranial tumours — mostly benign','Prolactinoma: most common functional tumour → galactorrhoea, infertility','Sheehan\'s syndrome: pituitary necrosis from postpartum haemorrhage','Diabetes insipidus (ADH deficiency): massive polyuria >3 L/day']},
+
+  heart:{name:'Heart',sys:'Cardiovascular',
+    fns:['Pumps oxygenated blood to systemic circulation','Pumps deoxygenated blood to pulmonary circulation','Regulates cardiac output','Secretes BNP and ANP'],
+    cells:['Cardiomyocytes (striated, involuntary, branched)','SA node cells (pacemaker)','AV node + Purkinje fibres (conduction)','Cardiac fibroblasts (matrix)','Endocardial endothelial cells'],
+    tissues:['Myocardium (cardiac muscle)','Endocardium (inner lining)','Epicardium (visceral pericardium)','Fibrous skeleton (4 valve rings)','Conducting system'],
+    spotlight:{name:'Cardiomyocyte',lin:'Cardiac progenitor → Cardiomyocyte (terminally differentiated at birth)',
+      look:'Branched, striated cells, 100–150 μm × 15–25 μm. Single (sometimes 2) central nucleus. Connected at intercalated discs (gap junctions + desmosomes). Abundant mitochondria (30% of cell volume).',
+      fn:'Contracts synchronously via electrical coupling through gap junctions (connexin-43). Relies almost entirely on oxidative phosphorylation — consumes 6 kg of ATP per day at rest.',
+      fact:'Cardiomyocytes have minimal regeneration capacity (<1%/year). After MI, dead cardiomyocytes are replaced by fibrotic scar — the basis of heart failure. Pluripotent stem cell-derived cardiomyocytes are a major research focus.'},
+    facts:['~100,000 beats/day pumping ~7,000 L of blood; cardiac output = heart rate × stroke volume (~5 L/min at rest)','IHD: leading cause of death globally — ~9 million deaths/year; LAD "widow maker" supplies anterior LV wall','High-sensitivity troponin I/T detectable within 1–3 h of MI onset (99th-percentile threshold); conventional troponin at 3–4 h — hs-cTn now standard in most EDs','LV free wall ~9–12 mm (must generate systemic pressure); RV wall ~3–5 mm — ratio reflects afterload difference','AF affects 1–2% of population — 5× stroke risk; CHA₂DS₂-VASc score guides anticoagulation']},
+
+  lung:{name:'Lungs',sys:'Respiratory',
+    fns:['Gas exchange: O₂ uptake and CO₂ elimination','Acid–base balance via CO₂ regulation','Filter small pulmonary emboli','Immune defence via alveolar macrophages','Converts angiotensin I → II'],
+    cells:['Type I pneumocytes (95% alveolar surface)','Type II pneumocytes (surfactant)','Alveolar macrophages (dust cells)','Club cells (bronchiolar secretion)','Goblet cells (mucus — bronchi)'],
+    tissues:['Alveolar tissue (300 million alveoli)','Bronchial mucosa','Bronchiolar smooth muscle','Pulmonary interstitium','Pleural membranes'],
+    spotlight:{name:'Type II Pneumocyte',lin:'Epithelial progenitor → Type II pneumocyte (cuboidal, surfactant-producing)',
+      look:'Cuboidal cells, 9–10 μm, at alveolar corners. Distinctive lamellar bodies (surfactant storage organelles) visible on EM. Microvilli on apical surface. Makes up ~60% of alveolar epithelial cells by number.',
+      fn:'Synthesises and secretes pulmonary surfactant — a phospholipid-protein mixture that reduces alveolar surface tension, preventing collapse at end-expiration. Also the stem cell that regenerates type I cells after injury.',
+      fact:'Surfactant production begins at 24–28 weeks gestation. Premature babies lack surfactant → neonatal respiratory distress syndrome (NRDS). Antenatal corticosteroids accelerate surfactant maturation — saving millions of premature lives.'},
+    facts:['Alveolar surface area ~70 m² (range 50–140 m² in studies) — roughly the size of a tennis court; 300 million alveoli with mean diameter 0.2 mm','Lung cancer: leading cause of cancer death globally — ~1.8 million deaths/year; 85% attributable to smoking','Surfactant (dipalmitoylphosphatidylcholine, DPPC) production adequate for survival from ~28–32 weeks gestation; antenatal corticosteroids accelerate maturation','COPD: ~300 million affected globally — largely from smoking and indoor air pollution; spirometry FEV₁/FVC <0.70 post-bronchodilator defines it','Tension pneumothorax: tracheal deviation away + absent breath sounds + haemodynamic collapse — immediate needle decompression (2nd ICS MCL traditional; ATLS 10 recommends 4th/5th ICS AAL for better reliability)']},
+
+  liver:{name:'Liver',sys:'Digestive',
+    fns:['Metabolises carbohydrates, fats, amino acids','Synthesises albumin, clotting factors II V VII IX X','Detoxifies drugs, alcohol, metabolic waste','Produces bile for fat emulsification','Stores glycogen, vitamins A D E K B12, iron'],
+    cells:['Hepatocytes (80% of liver mass)','Kupffer cells (liver macrophages)','Hepatic stellate cells (Ito — fibrosis)','Liver sinusoidal endothelial cells (LSEC)','Cholangiocytes (bile duct)'],
+    tissues:['Hepatic parenchyma in lobules','Portal triads (PV + HA + bile duct)','Hepatic sinusoids','Space of Disse (lymphatics)','Biliary tree'],
+    spotlight:{name:'Hepatocyte',lin:'Endodermal → Hepatoblast → Hepatocyte',
+      look:'Large polygonal cell, 20–30 μm, often binucleate. Rich in mitochondria, RER, SER, Golgi. Faces both sinusoidal (basolateral — uptake) and bile canalicular (apical — secretion) surfaces.',
+      fn:'Performs ~500 metabolic functions including: glycogen synthesis/breakdown, lipid/protein metabolism, urea synthesis, bile acid synthesis, phase I/II drug metabolism via cytochrome P450 enzymes.',
+      fact:'Hepatocytes can regenerate the entire liver mass from 30% remnant within 6–8 weeks via hepatocyte proliferation — the basis of living-donor liver transplantation. Driven by HGF, EGF, and IL-6.'},
+    facts:['Unique regenerative capacity: can restore full mass from 30% remnant in 6–8 weeks via hepatocyte proliferation (HGF, EGF, IL-6 signalling) — basis of living-donor transplantation','Cirrhosis: ~4.5 million Americans; globally >1 million deaths/year — end-stage hepatic fibrosis with nodular regeneration','LFTs: ALT/AST elevate in hepatocellular injury (ALT more liver-specific); ALP/GGT elevate in cholestasis; PT prolongation indicates synthetic failure','HCC: 6th most common cancer, 3rd cause of cancer death globally — >90% arise on cirrhotic liver; AFP a tumour marker','Dual blood supply: portal vein ~75% (nutrient-rich, deoxygenated) + hepatic artery ~25% (oxygenated) — makes liver resistant to infarction except in zone 3 centrilobular ischaemia']},
+
+  stomach:{name:'Stomach',sys:'Digestive',
+    fns:['Mechanical and chemical digestion','Secretes HCl (pH 1–2) — parietal cells','Pepsinogen → pepsin for protein digestion','Intrinsic factor for B12 absorption','Releases gastrin and ghrelin'],
+    cells:['Parietal cells (HCl + intrinsic factor)','Chief cells (pepsinogen + gastric lipase)','G cells (gastrin — antrum)','Mucous neck cells (protective mucus)','ECL cells (histamine)'],
+    tissues:['Gastric mucosa + gastric pits','Submucosa','Muscularis externa (3 unique layers)','Serosa','Rugae (empty-stomach folds)'],
+    spotlight:{name:'Parietal Cell',lin:'Gastric epithelial progenitor → Parietal cell',
+      look:'Large pyramidal cells, 20–35 μm, eosinophilic (abundant mitochondria). Unique intracellular canaliculi extend from lumen. H⁺/K⁺-ATPase densely packed on canalicular membranes.',
+      fn:'Secretes HCl by active transport: H⁺/K⁺-ATPase pumps H⁺ into the canaliculus at pH 0.8 — the most acidic secretion in the body. Also secretes intrinsic factor essential for ileal B12 absorption.',
+      fact:'A single parietal cell contains ~1 billion H⁺/K⁺-ATPase pump molecules. PPIs (omeprazole, lansoprazole) irreversibly inhibit these pumps — the most widely prescribed drug class globally. Autoimmune destruction of parietal cells → pernicious anaemia.'},
+    facts:['Stomach holds ~50 mL empty, up to 1–1.5 L comfortably, maximal ~4 L — rugae flatten on distension','H. pylori (gram-negative spiral) infects ~44% globally (higher in developing world) — present in >90% of duodenal ulcers and ~70% of gastric ulcers; eradication reduces recurrence from 80% to <5%','Pernicious anaemia: autoimmune destruction of parietal cells → intrinsic factor loss → terminal ileum cannot absorb B12 → megaloblastic anaemia + subacute combined degeneration of the cord','Gastric cancer: 5th most common cancer — H. pylori (IARC group 1 carcinogen), smoking, salt-cured/smoked foods, family history (CDH1 mutation in hereditary diffuse type)','PPIs (omeprazole etc.) are prodrugs activated by acidic pH — irreversibly covalently bind cysteine residues of H⁺/K⁺-ATPase; new pumps needed for recovery (takes 18–24 h)']},
+
+  'small-intestine':{name:'Small Intestine',sys:'Digestive',
+    fns:['Primary nutrient absorption (~95%)','Digestion via pancreatic enzymes and bile','Secretes secretin, CCK, GIP','Immune surveillance via Peyer\'s patches','Brunner\'s glands: alkaline mucus (duodenum)'],
+    cells:['Enterocytes (absorptive — brush border)','Goblet cells (mucus)','Paneth cells (antimicrobial — defensins)','Enteroendocrine cells','M cells (antigen sampling — Peyer\'s patches)'],
+    tissues:['Duodenum (25 cm): receives bile + pancreatic juice','Jejunum (2.5 m): major absorption','Ileum (3.5 m): B12 and bile salt reabsorption','Villi + microvilli (500× surface area increase)','Muscularis mucosae'],
+    spotlight:{name:'Paneth Cell',lin:'Intestinal stem cell → Paneth cell (base of crypt of Lieberkühn)',
+      look:'Pyramidal cells at crypt base, 20–25 μm, filled with large eosinophilic secretory granules. Abundant RER. Long-lived: 20-day lifespan (unlike enterocytes — 3–5 days).',
+      fn:'Secretes antimicrobial peptides (α-defensins/cryptdins, lysozyme, secretory phospholipase A2) into the crypt lumen — creating an antimicrobial gradient that sterilises the intestinal stem cell niche.',
+      fact:'Paneth cells are the guardians of intestinal stem cells. Their dysfunction (e.g., in Crohn\'s disease) allows bacterial invasion of the stem cell niche, disrupting epithelial regeneration. Anti-TNF therapy partially restores Paneth cell function.'},
+    facts:['~6–7 m in cadavers (3–4 m in vivo due to muscle tone); plicae circulares + villi + microvilli give effective absorptive surface ~250 m²','Coeliac disease (HLA-DQ2/DQ8): immune-mediated gluten enteropathy → villous atrophy; prevalence ~1% in Western populations; anti-tTG IgA antibody is screening test','Crohn\'s: transmural, skip-lesion inflammation; terminal ileum most common site (ileocaecal Crohn\'s); cobblestone mucosa, fistulae, strictures','Iron absorbed in duodenum (divalent metal transporter 1, DMT1) as Fe²⁺; B12 and conjugated bile salts EXCLUSIVELY reabsorbed in terminal ileum — resection causes irreversible deficiencies','Well-differentiated ileal NETs (formerly carcinoid): most common small bowel tumour; secrete serotonin (5-HT) → carcinoid syndrome (flushing, diarrhoea, right heart disease) when hepatic metastases present']},
+
+  'large-intestine':{name:'Large Intestine (Colon)',sys:'Digestive',
+    fns:['Absorbs water and electrolytes','Ferments fibre via gut microbiome','Stores and expels faeces','Synthesises vitamin K and some B vitamins','Harbours gut microbiome (~38 trillion bacteria)'],
+    cells:['Colonocytes (absorptive — no brush border)','Goblet cells (4× more than small intestine)','Enteroendocrine cells','Crypt stem cells'],
+    tissues:['Caecum + ascending/transverse/descending colon','Sigmoid colon and rectum','Teniae coli (3 longitudinal smooth muscle bands)','Haustra (sacculations)'],
+    spotlight:{name:'Goblet Cell',lin:'Intestinal stem cell → Secretory progenitor → Goblet cell',
+      look:'Flask-shaped, apex distended with mucin granules. Cytoplasm appears pale on H&E due to mucin. Nucleus compressed to base. Increasing density from proximal to distal colon.',
+      fn:'Secretes MUC2 mucin — the dominant structural component of the intestinal mucus layer. The inner mucus layer (~50 μm thick) is sterile and protects the epithelium from the luminal microbiome.',
+      fact:'Goblet cell depletion is a hallmark of ulcerative colitis. The denuded epithelium becomes directly exposed to luminal bacteria, triggering the inflammatory cascade. Goblet cell density is used histologically to grade UC activity.'},
+    facts:['Receives ~1.5–2 L/day from the ileocaecal valve; absorbs ~90% of this water, excreting only ~100–150 mL in stool — loss of this capacity in severe colitis causes profuse watery diarrhoea','Colorectal cancer (CRC): 3rd most common cancer, 2nd leading cause of cancer death — colonoscopy screening from age 45 (US guidelines); adenoma–carcinoma sequence over 10–15 years','Diverticulosis: >50% of people over 60 in Western countries — mainly sigmoid; diverticulitis in 4–15%','UC: continuous mucosal (not transmural) inflammation always involving rectum, extending proximally; hallmark histology is crypt abscesses and goblet cell depletion','Gut microbiome: ~10^13 bacteria (roughly equal to human cells); >1000 species; produces SCFAs (butyrate fuels colonocytes), vitamin K₂, B vitamins; dysbiosis linked to IBD, obesity, depression']},
+
+  pancreas:{name:'Pancreas',sys:'Digestive / Endocrine',
+    fns:['Exocrine: amylase, lipase, proteases in pancreatic juice','Endocrine: insulin (β) and glucagon (α) regulate glycaemia','δ cells: somatostatin inhibits insulin and glucagon','Bicarbonate neutralises gastric acid in duodenum'],
+    cells:['Acinar cells (digestive enzymes)','Centroacinar cells (bicarbonate)','Islet β cells (insulin)','Islet α cells (glucagon)','Islet δ cells (somatostatin)','PP cells'],
+    tissues:['Exocrine lobules and acini (98% of mass)','Islets of Langerhans (1–2%)','Pancreatic duct (joins CBD at ampulla of Vater)','Interlobular CT'],
+    spotlight:{name:'Pancreatic Acinar Cell',lin:'Endodermal → Pancreatic progenitor → Acinar cell',
+      look:'Pyramidal cells, 15–20 μm, forming acini around a central lumen. Highly basophilic base (abundant RER). Apex packed with eosinophilic zymogen granules (pro-enzymes).',
+      fn:'Synthesises and secretes >20 digestive pro-enzymes (trypsinogen, chymotrypsinogen, pro-lipase, pro-amylase) that are activated only after reaching the duodenum — preventing auto-digestion.',
+      fact:'In acute pancreatitis, premature intracellular activation of trypsin triggers a cascade of enzyme activation inside the acinar cell — causing autodigestion. The PRSS1 gene mutation causing hereditary pancreatitis does exactly this.'},
+    facts:['Secretes ~1.5 L pancreatic juice/day (pH 8.0–8.3) — bicarbonate (from centroacinar cells) neutralises gastric acid; >20 digestive enzymes secreted as inactive zymogens, activated by enteropeptidase in the duodenum','T1DM: HLA-DR3/DR4-linked autoimmune β-cell destruction → absolute insulin deficiency; T2DM: peripheral insulin resistance + progressive β-cell failure (glucolipotoxicity)','Acute pancreatitis causes: gallstones ~40%, alcohol ~35%, hypertriglyceridaemia, ERCP, drugs (azathioprine); Revised Atlanta criteria 2012 defines severity','Pancreatic ductal adenocarcinoma (PDAC): 5-year survival ~12–13%; median survival 6–12 months without resection; KRAS mutation in >90%; only ~20% resectable at presentation','Insulin discovered 1921–22 by Banting, Best, Macleod, and Collip in Toronto — Nobel Prize 1923 (controversially to Banting and Macleod only)']},
+
+  kidney:{name:'Kidneys',sys:'Urinary',
+    fns:['Filter ~180 L plasma/day → ~1.5 L urine','Blood pressure via RAAS (renin)','Electrolyte, acid–base, fluid balance','Produce EPO for red blood cell synthesis','Activate vitamin D (1α-hydroxylase)'],
+    cells:['Podocytes (glomerular filtration barrier)','Proximal tubule cells (67% reabsorption)','TAL cells (NKCC2 — loop diuretic target)','DCT cells (aldosterone-sensitive)','JGA cells (renin-secreting)','Mesangial cells'],
+    tissues:['Renal cortex (glomeruli and tubules)','Renal medulla (loops of Henle and CDs)','Glomeruli (~1 million per kidney)','Juxtaglomerular apparatus','Renal pelvis and calyces'],
+    spotlight:{name:'Podocyte',lin:'Metanephric mesenchyme → Podocyte (visceral epithelial cell)',
+      look:'Octopus-like cell with a large cell body and interdigitating foot processes (pedicles) that wrap around glomerular capillaries. Foot processes separated by slit diaphragms (nephrin, podocin proteins).',
+      fn:'Forms the outer layer of the glomerular filtration barrier. The slit diaphragm between foot processes acts as the final molecular sieve — allowing proteins <69 kDa to pass while retaining albumin.',
+      fact:'Podocytes cannot regenerate after injury — once lost, the glomerular filtration barrier is permanently compromised. Podocyte loss is the key pathological event in focal segmental glomerulosclerosis (FSGS), leading to proteinuria and renal failure.'},
+    facts:['~700,000–1.5 million nephrons per kidney (mean ~1 million); lose ~10% per decade after age 40 — explains age-related GFR decline','CKD affects ~9–10% of adults globally (GBD 2019); GFR <15 mL/min/1.73m² (stage 5) requires renal replacement therapy','Kidneys receive 20–25% of cardiac output (~1.2 L/min) despite being <1% of body weight — highest perfusion per gram of any organ','RCC classic triad (haematuria + flank pain + palpable mass) present in only 9% of cases — most now incidentally found on imaging','ACE inhibitors and ARBs reduce efferent arteriolar resistance → lower intraglomerular pressure → slow proteinuria and CKD progression in diabetic nephropathy']},
+
+  bladder:{name:'Urinary Bladder',sys:'Urinary',
+    fns:['Stores urine (300–500 mL functional, max ~600 mL)','Expels urine via detrusor contraction','Urothelium: impermeable barrier to urine','Stretch receptors signal urge to void'],
+    cells:['Urothelial cells (umbrella cells on surface)','Detrusor smooth muscle cells','Suburothelial interstitial cells','Mast cells (pain pathways)'],
+    tissues:['Urothelium (3–7 distensible layers)','Lamina propria','Muscularis propria (detrusor — 3 layers)','Perivesical fat','Trigone (base)'],
+    spotlight:{name:'Umbrella Cell (Surface Urothelial Cell)',lin:'Urothelial stem cell → Umbrella cell (terminally differentiated)',
+      look:'Large (up to 250 μm in relaxed state), hexagonal, may be binucleate. Covered in plaques of uroplakin proteins (UPIa, UPIb, UPII, UPIII). Fusiform vesicles in cytoplasm for membrane turnover.',
+      fn:'Creates the impermeable urothelial barrier — prevents urine components (urea, ammonia, bacteria) from diffusing into the bladder wall. Uroplakin plaques are the most impermeable biological membrane known.',
+      fact:'The umbrella cell expands dramatically as the bladder fills — surface area increases 3–4× by unfolding of fusiform vesicles. This unique "stretch and recoil" mechanism is mimicked in artificial bladder tissue engineering.'},
+    facts:['Bladder cancer: 10th most common globally — 90% urothelial carcinoma','Smoking: 4× increased bladder cancer risk','BPH causes outlet obstruction in >50% of men over 60','OAB affects ~17% adults — treated with antimuscarinics or mirabegron (β3 agonist)','Neurogenic bladder from SCI requires intermittent self-catheterisation']},
+
+  spleen:{name:'Spleen',sys:'Lymphatic / Immune',
+    fns:['Filters blood — removes aged/damaged RBCs','Immune surveillance and antibody production','Platelet and blood cell reservoir','Fetal haematopoiesis + extramedullary in disease','Produces tuftsin and properdin (opsonins)'],
+    cells:['Macrophages (red pulp — RBC phagocytosis)','B lymphocytes (white pulp germinal centres)','T lymphocytes (periarteriolar lymphoid sheath)','NK cells','Dendritic cells'],
+    tissues:['Red pulp (sinusoids + cords of Billroth)','White pulp (lymphoid follicles)','Marginal zone (between red and white pulp)','Trabecular capsule'],
+    spotlight:{name:'Splenic Macrophage (Red Pulp)',lin:'HSC → Monocyte → Tissue macrophage (self-renewing in spleen)',
+      look:'Large, 15–25 μm, phagocytic cells in the cords of Billroth. Abundant lysosomes. Express CD68, F4/80. Closely apposed to sinusoidal endothelium.',
+      fn:'Phagocytoses senescent RBCs (120-day lifespan) — recognising phosphatidylserine exposure and band 3 clustering. Recycles iron from haemoglobin into the plasma transferrin pool.',
+      fact:'Splenic macrophages cull ~2.4 million senescent RBCs per second (25 trillion RBCs ÷ 120-day lifespan). After splenectomy, Howell-Jolly bodies (retained nuclear remnants) appear in circulating RBCs — pathognomonic of asplenia on blood film.'},
+    facts:['Largest lymphoid organ; most commonly injured abdominal organ in blunt trauma','Splenomegaly: EBV, malaria, lymphoma, portal hypertension','Post-splenectomy: lifelong risk from encapsulated bacteria (Strep pneumo, H flu, N mening)','OPSI: 50–70% mortality — vaccinate + prophylactic penicillin','Spontaneous rupture in EBV mononucleosis — avoid contact sport']},
+
+  thymus:{name:'Thymus',sys:'Lymphatic / Immune',
+    fns:['T lymphocyte maturation and selection','Positive selection: T cells recognising self-MHC','Negative selection: deletes self-reactive T cells','Thymosin hormones promote T cell differentiation','Involutes after puberty'],
+    cells:['Thymocytes (immature T cells)','Thymic epithelial cells (nurse cells)','Dendritic cells (negative selection)','Macrophages','Hassall\'s corpuscles'],
+    tissues:['Cortex (densely packed thymocytes — positive selection)','Medulla (mature T cells + Hassall\'s corpuscles — negative selection)','Thymic lobules','Blood–thymus barrier (cortex only)'],
+    spotlight:{name:'Thymic Epithelial Cell (TEC)',lin:'Endodermal (3rd pharyngeal pouch) → Cortical or medullary TEC',
+      look:'Two subtypes: cortical TECs form a meshwork supporting thymocyte positive selection; medullary TECs (mTECs) express AIRE and present peripheral tissue antigens for negative selection.',
+      fn:'Medullary TECs express AIRE (autoimmune regulator) — transcribing and presenting tissue-specific antigens (insulin, thyroglobulin) to developing T cells. T cells that react are deleted (central tolerance).',
+      fact:'AIRE mutations cause autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy (APECED) — autoimmune destruction of adrenals, parathyroids, and other organs because self-reactive T cells escaped deletion.'},
+    facts:['Maximum weight ~35 g at puberty; involutes to ~15 g in adults','DiGeorge syndrome (22q11 deletion): thymic hypoplasia → T cell deficiency','Myasthenia gravis associated with thymoma in 15% — thymectomy may improve','Only lymphoid organ to involute — peripheral T cell pool maintained by homeostatic proliferation','Thymomas: most common anterior mediastinal tumours in adults']},
+
+  thyroid:{name:'Thyroid Gland',sys:'Endocrine',
+    fns:['Produces T3 and T4 — regulate basal metabolic rate','Essential for fetal brain and skeletal development','Controls heart rate, thermogenesis, protein synthesis','C cells: calcitonin (lowers serum calcium)','Regulated by TSH from pituitary'],
+    cells:['Follicular cells (thyrocytes — T3/T4 synthesis)','Parafollicular C cells (calcitonin)','Follicular lumen (colloid — thyroglobulin)'],
+    tissues:['Thyroid follicles (functional units)','Colloid-filled lumen','Parafollicular C cell clusters','Fibrous capsule and septa'],
+    spotlight:{name:'Thyrocyte (Follicular Cell)',lin:'Endodermal → Thyroid progenitor → Thyrocyte',
+      look:'Cuboidal to low columnar cells (height increases with TSH stimulation). Basolateral sodium-iodide symporter (NIS) for iodide uptake. Apical microvilli project into colloid.',
+      fn:'Synthesises thyroglobulin → stores in colloid → retrieves it by endocytosis → cleaves T3 and T4 → secretes into bloodstream. A single follicle stores 2–3 months of hormone.',
+      fact:'The radioiodine (¹³¹I) treatment for thyroid cancer exploits the NIS symporter — thyrocytes (and DTC cells) avidly take up iodine. Total thyroidectomy followed by ¹³¹I ablation cures most differentiated thyroid cancers.'},
+    facts:['Hypothyroidism affects ~5% of population — treated with levothyroxine','Graves\' disease: TSH receptor-stimulating antibodies → most common hyperthyroidism','Iodine deficiency: most common preventable cause of intellectual disability worldwide','Thyroid cancer: most common endocrine malignancy — 80% papillary','Thyroid stores 3 months of hormone — T4 half-life 7 days']},
+
+  adrenal:{name:'Adrenal Glands',sys:'Endocrine',
+    fns:['Cortex: glucocorticoids (cortisol), mineralocorticoids (aldosterone), androgens (DHEA)','Medulla: adrenaline (80%) and noradrenaline (20%)','Stress response ("fight or flight")','Blood pressure regulation'],
+    cells:['Zona glomerulosa (aldosterone)','Zona fasciculata (cortisol)','Zona reticularis (DHEA) — "GFR" from outside in','Chromaffin cells (medulla — catecholamines)','Ganglionic neurons (medullary innervation)'],
+    tissues:['Adrenal cortex (outer 80%)','Zona glomerulosa/fasciculata/reticularis layers','Adrenal medulla (inner 20% — modified neural crest)','Adrenal capsule'],
+    spotlight:{name:'Chromaffin Cell',lin:'Neural crest → Sympathoadrenal precursor → Chromaffin cell',
+      look:'Large, 15–20 μm, polyhedral. Dense-core secretory granules (~350 nm) containing catecholamines, chromogranin, and neuropeptides. Stain brown with chromate salts (hence "chromaffin").',
+      fn:'Stores and releases adrenaline (epinephrine) and noradrenaline into the bloodstream in response to sympathetic preganglionic stimulation — the central mediator of the acute stress response.',
+      fact:'Phaeochromocytoma is a chromaffin cell tumour causing paroxysmal hypertension, headache, sweating, and palpitations ("the 5 Ps"). The "10% rule": 10% bilateral, 10% extra-adrenal, 10% malignant — now revised upward.'},
+    facts:['Addison\'s: primary adrenal insufficiency — hypotension, hypoglycaemia, hyperpigmentation','Cushing\'s: cortisol excess → central obesity, moon face, striae','Conn\'s: primary hyperaldosteronism — most common secondary hypertension cause','Phaeochromocytoma: paroxysmal hypertension from catecholamine excess','Waterhouse–Friderichsen: bilateral adrenal haemorrhage in meningococcal septicaemia']},
+
+  appendix:{name:'Appendix',sys:'Digestive / Immune',
+    fns:['Gut microbiome reservoir','GALT (lymphoid tissue) — immune surveillance','May re-seed colon with bacteria after illness','Produces secretory IgA'],
+    cells:['Colonocytes','Goblet cells','Lymphocytes (prominent lymphoid follicles)','M cells (antigen sampling)','Enteroendocrine cells'],
+    tissues:['Appendiceal mucosa','Submucosal lymphoid follicles','Muscularis externa','Periappendiceal serosa'],
+    spotlight:{name:'M Cell (Microfold Cell)',lin:'Intestinal stem cell → M cell (overlying lymphoid follicles)',
+      look:'Thin, irregular surface with sparse, irregular microvilli ("microfolds"). Basolateral pocket contains lymphocytes and dendritic cells. No mucus coat on surface.',
+      fn:'Transports luminal antigens and microorganisms by transcytosis into the subepithelial lymphoid tissue, enabling immune surveillance without breaching the epithelial barrier.',
+      fact:'M cells are exploited by pathogens as an entry point: Salmonella, Yersinia, Shigella, and prions all preferentially invade via M cells. The appendix contains the highest density of M cells in the colon.'},
+    facts:['Appendicitis: most common cause of emergency abdominal surgery worldwide; Alvarado score and CT (95% sensitivity) used for diagnosis','McBurney\'s point (1/3 of ASIS-to-umbilicus line): site of maximum tenderness in appendicitis — overlies appendix base','Rovsing\'s sign: RIF pain on LIF palpation; Psoas sign: RIF pain on hip extension — indicate peritoneal irritation','Well-differentiated neuroendocrine tumour (NET; formerly "carcinoid") is most common appendiceal neoplasm — <2 cm are cured by appendicectomy; ≥2 cm require right hemicolectomy','Variable position: retrocaecal 65% (may delay diagnosis — no guarding), pelvic 30% (urinary symptoms), others 5%']}
+};
+
+const TISSUES = {
+  'simple-squamous':{
+    name:'Simple Squamous Epithelium', cat:'Epithelial', col:'#f59e42',
+    structure:'Single layer of flat, plate-like cells with a central disc-shaped nucleus. Extremely thin (0.1–2 μm). Cells interlock like floor tiles with minimal cytoplasm.',
+    locations:['Alveolar walls (type I pneumocytes — gas exchange)','Blood vessel and capillary endothelium','Bowman\'s capsule parietal layer (kidney)','Peritoneum, pleura, pericardium (mesothelium)'],
+    highlight:['lung','heart','kidney'],
+    spotlight:{name:'Type I Pneumocyte',lin:'Epithelial progenitor → Type II → transdifferentiation → Type I',
+      look:'Flat (0.1–0.3 μm thin), broad cytoplasm, pinocytotic vesicles. Joined by tight junctions. Cannot self-replicate.',
+      fn:'Forms the gas-exchange surface of alveoli. O₂ and CO₂ diffuse across this single-cell layer and basement membrane — total diffusion distance <0.5 μm.',
+      fact:'Covers 95% of alveolar surface despite being only 40% of alveolar cells by number. After injury, replaced by type II pneumocytes that transdifferentiate into type I.'},
+    diseases:['Mesothelioma (from mesothelium)','ARDS — diffuse alveolar damage (type I pneumocyte loss)','Atherosclerosis from endothelial dysfunction']},
+
+  'simple-cuboidal':{
+    name:'Simple Cuboidal Epithelium', cat:'Epithelial', col:'#f59e42',
+    structure:'Single layer of cube-shaped cells with central spherical nucleus. Height ≈ width ≈ depth. Modified for secretion and/or absorption.',
+    locations:['Renal proximal and distal tubules','Thyroid follicular epithelium','Small ducts of exocrine glands (salivary, pancreatic)','Ovarian surface epithelium'],
+    highlight:['kidney','thyroid'],
+    spotlight:{name:'Proximal Tubule Cell',lin:'Metanephric mesenchyme → Renal tubular epithelial cell',
+      look:'Cuboidal cells with prominent apical brush border (microvilli ×30 surface area). Abundant mitochondria in basal infoldings (high energy demand). Express Na⁺/K⁺-ATPase on basolateral surface.',
+      fn:'Reabsorbs 67% of all filtered water, sodium, glucose, amino acids, and bicarbonate from the glomerular filtrate. Also secretes organic acids and creatinine.',
+      fact:'The proximal tubule is the most energy-demanding tubular segment — almost entirely dependent on oxidative phosphorylation. Ischaemia causes acute tubular necrosis (ATN) here first, resulting in acute kidney injury.'},
+    diseases:['Acute tubular necrosis (ischaemia or nephrotoxins)','Fanconi syndrome: proximal tubule dysfunction → glycosuria, aminoaciduria','Ovarian surface epithelium is the origin of >70% of ovarian carcinomas']},
+
+  'simple-columnar':{
+    name:'Simple Columnar Epithelium', cat:'Epithelial', col:'#f59e42',
+    structure:'Single layer of tall column-shaped cells, height > width. Nucleus positioned basally. Specialised for secretion and absorption. Often has apical modifications (microvilli or cilia).',
+    locations:['Intestinal lining (with microvilli — brush border)','Stomach mucosa','Fallopian tubes (ciliated — moves ovum)','Gallbladder and large bile ducts'],
+    highlight:['gi','liver'],
+    spotlight:{name:'Enterocyte',lin:'Intestinal stem cell → Absorptive enterocyte',
+      look:'Tall columnar, 25–30 μm, with dense brush border of ~3,000 microvilli per cell. Each microvillus is 1–2 μm long. Tight junctions seal the intercellular space.',
+      fn:'Primary cell for nutrient absorption. Microvilli increase absorptive surface area ~30×. Brush border contains hydrolytic enzymes (lactase, sucrase, peptidases) for final digestion.',
+      fact:'Intestinal turnover is every 3–5 days — one of the fastest cell turnovers in the body. This rapid renewal is exploited by chemotherapy but also makes the intestine radiation-sensitive. Coeliac disease destroys enterocyte microvilli (villous atrophy).'},
+    diseases:['Coeliac disease: villous atrophy from gluten-triggered enterocyte destruction','Intestinal metaplasia: stomach epithelium transforms to columnar → gastric cancer risk','Short bowel syndrome: insufficient absorptive surface after intestinal resection']},
+
+  'stratified-squamous':{
+    name:'Stratified Squamous Epithelium', cat:'Epithelial', col:'#f59e42',
+    structure:'Multiple layers of cells. Basal layer: columnar/cuboidal and mitotically active. Surface: flat squamous cells. Keratinised (skin) or non-keratinised (mucous membranes).',
+    locations:['Skin epidermis (keratinised)','Oral mucosa, oesophagus, vagina (non-keratinised)','Cornea (non-keratinised)','Anal canal transition zone'],
+    highlight:['skin'],
+    spotlight:{name:'Keratinocyte',lin:'Epidermal stem cell (basal layer) → Keratinocyte → Corneocyte',
+      look:'Basal: columnar, basophilic, mitotically active. Suprabasal: progressively flatten, accumulate keratin filaments. Cornified cells: anucleate, filled with hard keratin, 25–30 μm flat.',
+      fn:'Undergoes terminal differentiation over 28–30 days from basal to stratum corneum: synthesising keratin filaments, lamellar bodies (lipid waterproof barrier), and cornified cell envelope (cross-linked loricrin + involucrin).',
+      fact:'The stratified squamous epidermis is the primary physical and chemical barrier to the environment. Loss of just 1% skin surface area increases insensible water loss by 10% — critical in burns. Barrier restoration takes 2–3 weeks.'},
+    diseases:['Psoriasis: dysregulated keratinocyte proliferation (turnover 3–4 days vs normal 28–30 days)','Squamous cell carcinoma: most common cancer of stratified squamous epithelium','Eczema/atopic dermatitis: defective skin barrier from filaggrin mutations']},
+
+  'pseudostrat':{
+    name:'Pseudostratified Ciliated Columnar', cat:'Epithelial', col:'#f59e42',
+    structure:'Appears multi-layered but all cells contact the basement membrane. Nuclei at different heights create false impression of stratification. Most cells are tall columnar with cilia.',
+    locations:['Trachea and bronchi (respiratory epithelium)','Nasopharynx and nasal cavity','Epididymis and vas deferens (non-ciliated)','Larynx'],
+    highlight:['lung'],
+    spotlight:{name:'Ciliated Columnar Cell',lin:'Airway basal stem cell → Ciliated columnar cell',
+      look:'Tall columnar cells bearing 200–300 cilia per cell (9+2 axoneme structure). Each cilium beats 12–15 times/second in a coordinated metachronal wave.',
+      fn:'Propels the overlying mucus layer (produced by goblet cells) toward the pharynx at ~5 mm/min — the mucociliary escalator. Clears inhaled particles, bacteria, and debris from the airways.',
+      fact:'Primary ciliary dyskinesia (Kartagener syndrome: situs inversus + bronchiectasis + infertility) results from defective dynein arms in cilia — cilia are immotile. Cigarette smoke paralyses cilia within minutes — explaining the smoker\'s cough.'},
+    diseases:['Primary ciliary dyskinesia (Kartagener syndrome)','COPD: goblet cell hyperplasia replaces ciliated cells','COVID-19: direct infection and destruction of ciliated airway cells']},
+
+  'transitional':{
+    name:'Transitional Epithelium (Urothelium)', cat:'Epithelial', col:'#f59e42',
+    structure:'3–7 layers in relaxed state; 2–3 layers when distended. Surface "umbrella cells" are large and domed. Highly distensible — surface area increases 3–4× on filling.',
+    locations:['Urinary bladder','Ureters','Renal pelvis and calyces','Proximal urethra'],
+    highlight:['bladder','kidney'],
+    spotlight:{name:'Umbrella Cell',lin:'Urothelial stem cell → Umbrella cell (terminally differentiated)',
+      look:'Large (up to 250 μm relaxed), hexagonal, often binucleate. Apical surface has uroplakin protein plaques (AUM particles) forming the most impermeable biological membrane.',
+      fn:'Creates the blood–urine barrier — prevents toxic urine components (urea, ammonia) from backfusing into the body. Uroplakin plaques mechanically and chemically seal the urothelial surface.',
+      fact:'Umbrella cells expand dramatically by inserting fusiform vesicles into the apical membrane during bladder filling. This is why bladder cancer is staged by invasion depth — umbrella cells must be breached first.'},
+    diseases:['Urothelial carcinoma (bladder cancer) — 90% of bladder cancers','Interstitial cystitis: urothelial barrier defect → urine exposure to nerve endings → chronic pain','Ureter transitional cell carcinoma — upper tract urothelial cancer']},
+
+  'compact-bone':{
+    name:'Compact (Cortical) Bone', cat:'Connective', col:'#60a5fa',
+    structure:'Dense outer shell organised into cylindrical osteons (Haversian systems). Each osteon: concentric lamellae of mineralised collagen around a central Haversian canal containing blood vessels and nerves.',
+    locations:['Diaphysis (shaft) of long bones','Outer and inner tables of flat bones (skull)','Cortical shell of short bones','Outer shell of sesamoid bones'],
+    highlight:['bone'],
+    spotlight:{name:'Osteocyte',lin:'MSC → Osteoblast → Osteocyte (buried in matrix)',
+      look:'Star-shaped cell, 10–20 μm, in lacunae. Dendritic processes 50–80 μm long run through canaliculi. Communicate via gap junctions at process tips.',
+      fn:'Mechanosensor — detects strain, translates it into signals regulating bone remodelling. Secretes sclerostin (inhibits osteoblasts) and RANKL (activates osteoclasts).',
+      fact:'Forms ~23 km of canalicular network per cm³ of bone. This network allows nutrient diffusion to osteocytes up to 100–200 μm from the nearest capillary — the maximum diffusion distance for bone survival.'},
+    diseases:['Osteopetrosis: osteoclast dysfunction → excessively dense bone → fractures paradoxically','Paget\'s disease: disordered remodelling → enlarged but structurally weak bone','Osteosarcoma: malignant tumour of bone-forming cells — most common primary bone cancer in adolescents']},
+
+  'spongy-bone':{
+    name:'Spongy (Cancellous) Bone', cat:'Connective', col:'#60a5fa',
+    structure:'Three-dimensional lattice of thin trabeculae (struts and plates) with interconnecting spaces filled with red or yellow bone marrow. No osteons — osteocytes receive nutrition by diffusion from marrow.',
+    locations:['Epiphyses and metaphyses of long bones','Vertebral bodies','Skull diploe (between compact tables)','Iliac crest, sternum, ribs (haematopoiesis sites)'],
+    highlight:['bone'],
+    spotlight:{name:'Haematopoietic Stem Cell (HSC)',lin:'Mesodermal → HSC (CD34+, CD38−, Lin−, c-Kit+)',
+      look:'Small, 6–8 μm, lymphocyte-like with high nucleus:cytoplasm ratio. Self-renewing. Rare: 1 in 10,000–100,000 marrow cells.',
+      fn:'Gives rise to all blood cells through hierarchical differentiation: myeloid (RBCs, platelets, granulocytes, monocytes) and lymphoid (T, B, NK cells) lineages.',
+      fact:'Haematopoiesis in cancellous bone produces 2.4 million red blood cells per second. The trabecular architecture is optimised by mechanical loading — bed rest causes trabecular bone loss within days.'},
+    diseases:['Osteoporosis: reduced trabecular density and connectivity → fracture risk','Multiple myeloma: plasma cells proliferate in marrow → lytic bone lesions','Aplastic anaemia: HSC failure → pancytopenia']},
+
+  'hyaline-cart':{
+    name:'Hyaline Cartilage', cat:'Connective', col:'#60a5fa',
+    structure:'Glassy, bluish-white, translucent. Chondrocytes in lacunae within a matrix of type II collagen (invisible on light microscopy), aggrecan, and water. Avascular, aneural, alymphatic.',
+    locations:['Articular cartilage on joint surfaces','Costal cartilage (ribs 1–7 to sternum)','Tracheal and bronchial rings','Growth plates (epiphyseal cartilage)','Fetal skeleton (replaced by bone)'],
+    highlight:['lung'],
+    spotlight:{name:'Chondrocyte',lin:'MSC → Chondroblast → Chondrocyte',
+      look:'Round to oval, 10–30 μm, in lacunae. Arranged in isogenous groups. Glycogen-rich cytoplasm. Collagen type II and aggrecan in territorial matrix.',
+      fn:'Maintains avascular cartilage matrix. Aggrecan (negatively charged) binds water, creating turgor that resists compression. Type II collagen provides tensile strength.',
+      fact:'Articular cartilage has zero regenerative capacity — no blood supply, no stem cell reservoir. When chondrocytes die, the matrix cannot be replenished. This is why osteoarthritis is irreversible.'},
+    diseases:['Osteoarthritis: progressive cartilage degradation — >500 million affected worldwide','Osteochondritis dissecans: cartilage fragment separates from underlying bone','Achondroplasia: FGFR3 mutation → defective growth plate chondrocyte proliferation → short stature']},
+
+  'fibrocartilage':{
+    name:'Fibrocartilage', cat:'Connective', col:'#60a5fa',
+    structure:'Dense type I collagen bundles (from dense regular CT) interspersed with chondrocyte-like cells in lacunae. No perichondrium. Resistant to compression AND tension — the strongest cartilage.',
+    locations:['Intervertebral discs (annulus fibrosus)','Knee menisci','Pubic symphysis','Tendon and ligament entheses (bone attachment sites)','Glenoid and acetabular labra'],
+    highlight:['bone'],
+    spotlight:{name:'Fibrochondrocyte',lin:'MSC → Fibroblast/chondrocyte dual phenotype',
+      look:'Elongated (outer annulus — fibroblast-like) to round (inner annulus — chondrocyte-like). Expresses both type I collagen (fibrous zones) and type II (cartilaginous zones).',
+      fn:'Maintains fibrocartilage matrix that resists multi-directional loading. The alternating ±30° lamellae of the annulus fibrosus resist torsion, compression, and tension simultaneously.',
+      fact:'Fibrocartilage heals better than hyaline cartilage (has some vascularity in outer zones). Meniscal tears in the vascular outer third heal spontaneously; inner zone tears require surgery.'},
+    diseases:['Intervertebral disc herniation: annulus fibrosus fibre failure → nucleus pulposus extrusion','Meniscal tears: most common orthopaedic injury — sports and degeneration','Symphysis pubis dysfunction: pubic fibrocartilage laxity in pregnancy']},
+
+  'dense-regular':{
+    name:'Dense Regular Connective Tissue', cat:'Connective', col:'#60a5fa',
+    structure:'Tightly packed parallel collagen fibres (type I) with fibroblasts aligned in rows between fibres. Minimal matrix. Tendons appear glistening white. Extremely strong in one direction (along fibre axis).',
+    locations:['Tendons (muscle-to-bone)','Ligaments (bone-to-bone)','Aponeuroses (flat muscle attachments)','Corneal stroma (orthogonal arrangement for transparency)'],
+    highlight:['bone'],
+    spotlight:{name:'Tenocyte',lin:'MSC → Tenocyte (tendon fibroblast)',
+      look:'Elongated spindle-shaped cells aligned in rows between parallel collagen fibre bundles. Flattened nucleus. Long cytoplasmic processes wrap around collagen fibres.',
+      fn:'Synthesises and maintains the type I collagen that constitutes 70% of tendon dry weight. Responds to mechanical loading by increasing collagen production — load is essential for tendon maintenance.',
+      fact:'Tendons transmit forces up to 10× body weight (e.g., Achilles tendon during running). They have poor blood supply and slow cell turnover — tendon injuries heal slowly and incompletely. Exercise increases tenocyte collagen synthesis within 24 hours.'},
+    diseases:['Tendinopathy: collagen degeneration from chronic overload (not inflammation)','Tendon rupture: Achilles (most common), rotator cuff, quadriceps/patellar tendon','Ehlers-Danlos syndrome: collagen biosynthesis defects → hyperextensible joints and fragile skin']},
+
+  'blood':{
+    name:'Blood', cat:'Connective', col:'#60a5fa',
+    structure:'Liquid connective tissue: plasma (55%) + formed elements (45%). RBC: 4.5–5.5 million/μL. WBC: 4,500–11,000/μL. Platelets: 150,000–400,000/μL. Plasma: 90% water, proteins, nutrients, gases.',
+    locations:['Circulates through all blood vessels','Produced in red marrow of cancellous bone','Components originate in bone marrow (myeloid lineage) or lymphoid organs','Plasma proteins synthesised by liver'],
+    highlight:['heart','bone'],
+    spotlight:{name:'Erythrocyte (Red Blood Cell)',lin:'HSC → BFU-E → CFU-E → Proerythroblast → Reticulocyte → RBC',
+      look:'Biconcave disc, 6–8 μm, 2 μm thick. Anucleate, no organelles. 95% haemoglobin. Biconcave shape: maximises surface area-to-volume ratio and allows deformation through 2–3 μm capillaries.',
+      fn:'Transports O₂ (bound to Hb as oxyhaemoglobin) and CO₂ (as carbaminohaemoglobin and dissolved as carbonic acid). 120-day lifespan.',
+      fact:'The biconcave shape is not encoded directly — it emerges from cytoskeletal protein interactions (spectrin, ankyrin). Sickle cell disease mutates HbS: under low O₂, HbS polymerises, distorting RBCs into rigid sickles that occlude capillaries.'},
+    diseases:['Anaemia: haemoglobin deficiency from iron deficiency, haemolysis, or marrow failure','Sickle cell disease: HbS polymerisation → vaso-occlusion','Polycythaemia vera: JAK2 mutation → excess RBC production']},
+
+  'skeletal-muscle':{
+    name:'Skeletal Muscle', cat:'Muscle', col:'#e8445a',
+    structure:'Long, multinucleated cylindrical fibres (myofibres), 10–100 μm diameter, up to 30 cm long. Peripheral nuclei. Visible transverse striations from sarcomere arrangement (A and I bands, Z lines).',
+    locations:['All voluntary muscles: limbs, trunk, face, tongue','Pharynx and upper oesophagus (swallowing)','External anal and urethral sphincters','Diaphragm and intercostal muscles (breathing)'],
+    highlight:['muscle'],
+    spotlight:{name:'Skeletal Myocyte (Muscle Fibre)',lin:'MSC → Myoblast → Myotube → Muscle fibre (multinucleated)',
+      look:'Giant multinucleated cell with peripheral nuclei. Sarcomere is the contractile unit: thick myosin filaments (A band) and thin actin filaments (I band) overlap. T-tubule system invaginates at Z lines.',
+      fn:'Contraction via sliding filament mechanism: acetylcholine → action potential → Ca²⁺ release from SR → troponin conformational change → myosin cross-bridge cycling → fibre shortening.',
+      fact:'Skeletal muscle is the largest organ by mass (~40% body weight) and the largest metabolic organ at rest. In exercise, VO₂ can increase 50-fold. IGF-1 and mTOR signalling drive muscle hypertrophy — target of anabolic steroids.'},
+    diseases:['Duchenne muscular dystrophy: dystrophin gene mutation → progressive myofibre degeneration','Rhabdomyolysis: massive myofibre breakdown → myoglobin → AKI','Myasthenia gravis: AChR antibodies → impaired neuromuscular junction transmission']},
+
+  'cardiac-muscle':{
+    name:'Cardiac Muscle', cat:'Muscle', col:'#e8445a',
+    structure:'Branched, striated involuntary cells. Each cardiomyocyte connected to neighbours at intercalated discs (fascia adherens + desmosomes + gap junctions). Single (occasionally binucleate) central nucleus.',
+    locations:['Myocardium of heart (atria and ventricles)','Proximal pulmonary veins (sleeve of cardiomyocytes)','Vena cava (small amount)'],
+    highlight:['heart'],
+    spotlight:{name:'Cardiomyocyte',lin:'Cardiac progenitor → Cardiomyocyte (terminally differentiated at birth)',
+      look:'Branched, 100–150 μm × 15–25 μm. Central nucleus. Intercalated discs at ends (visible as dense lines). 30% cell volume is mitochondria. No satellite cells for regeneration.',
+      fn:'Contracts synchronously via gap junctions (connexin-43). Action potential propagates at 0.5–4 m/s through the myocardium. Contraction initiated by Ca²⁺-induced Ca²⁺ release from SR via L-type channels and ryanodine receptors.',
+      fact:'Cardiomyocytes have <1% annual regeneration rate — the heart is essentially a post-mitotic organ. After MI, dead cells are replaced by fibrotic scar, reducing pump function. Heart failure from prior MI affects >64 million people globally.'},
+    diseases:['Myocardial infarction: ischaemic cardiomyocyte death → scar → heart failure','Dilated cardiomyopathy: cardiomyocyte stretch and dysfunction','Hypertrophic cardiomyopathy: sarcomere gene mutations → LV hypertrophy → sudden death risk']},
+
+  'smooth-muscle':{
+    name:'Smooth Muscle', cat:'Muscle', col:'#e8445a',
+    structure:'Spindle-shaped cells, 3–10 μm wide × 20–200 μm long. Single central nucleus. No striations — actin and myosin not organised into sarcomeres. Dense bodies instead of Z lines.',
+    locations:['Walls of hollow viscera: GI tract, urinary bladder, uterus','Blood vessel tunica media','Airways (bronchi, bronchioles)','Iris and ciliary body of eye','Arrector pili muscles in skin'],
+    highlight:['gi','bladder','heart'],
+    spotlight:{name:'Vascular Smooth Muscle Cell (VSMC)',lin:'Neural crest (upper body) / Mesoderm (lower) → VSMC',
+      look:'Spindle-shaped, single nucleus. Phenotypic plasticity: "contractile" (quiescent, thin) or "synthetic" (proliferative, secretory — in disease). Express α-smooth muscle actin.',
+      fn:'Regulates vascular tone and blood pressure via contraction/relaxation in response to autonomic signals, hormones (angiotensin II, endothelin), and mechanical stretch.',
+      fact:'VSMCs switch from contractile to synthetic phenotype in atherosclerosis — they migrate into the intima, proliferate, and produce collagen, forming the fibrous plaque cap. Statins partially suppress this switch.'},
+    diseases:['Atherosclerosis: VSMC phenotypic switch → intimal plaque formation','Leiomyoma: benign smooth muscle tumour — most common uterine tumour in women','Achalasia: degeneration of myenteric plexus → oesophageal smooth muscle dyscoordination']},
+
+  'cns-neurons':{
+    name:'CNS Neurons & Glia', cat:'Nervous', col:'#a78bfa',
+    structure:'Neurons: cell body (soma) with dendrites and one axon. Glia: astrocytes (star-shaped), oligodendrocytes (myelin-forming), microglia (immune), ependymal cells (CSF-lining). Grey matter = soma-rich; white matter = myelinated axons.',
+    locations:['Cerebral cortex, basal ganglia, thalamus','Cerebellum (most neurons in the brain)','Brainstem nuclei','Spinal cord grey matter','Retina (CNS outgrowth)'],
+    highlight:['brain'],
+    spotlight:{name:'Oligodendrocyte',lin:'Neural stem cell → Oligodendrocyte precursor → Oligodendrocyte',
+      look:'Small round nucleus with few processes. Each process wraps multiple times around axons to form compact myelin. One oligodendrocyte myelinates up to 50 axon segments.',
+      fn:'Forms the CNS myelin sheath — a lipid-rich insulating membrane that enables saltatory conduction (action potential "jumping" between Nodes of Ranvier). Increases conduction speed from <1 to >100 m/s.',
+      fact:'Multiple sclerosis is an autoimmune demyelinating disease — T cells attack oligodendrocytes and myelin. Oligodendrocytes can remyelinate but imperfectly; repeated attacks lead to irreversible axon loss and disability.'},
+    diseases:['Multiple sclerosis: autoimmune demyelination — oligodendrocyte loss','Glioblastoma: malignant astrocyte tumour — median survival 15 months','Parkinson\'s: dopaminergic neuron loss in substantia nigra → dopamine deficiency']},
+
+  'pns':{
+    name:'PNS Neurons & Schwann Cells', cat:'Nervous', col:'#a78bfa',
+    structure:'PNS consists of nerve ganglia (DRG, autonomic ganglia) and peripheral nerve fibres surrounded by Schwann cells. Endoneurium wraps each axon; perineurium bundles axons into fascicles; epineurium wraps the whole nerve.',
+    locations:['Dorsal root ganglia (sensory neurons)','Autonomic ganglia (sympathetic and parasympathetic)','Peripheral nerve trunks throughout the body','Neuromuscular junctions','Meissner\'s corpuscles, Pacinian corpuscles (skin)'],
+    highlight:['brain'],
+    spotlight:{name:'Schwann Cell',lin:'Neural crest → Schwann cell progenitor → Myelinating or non-myelinating Schwann cell',
+      look:'Bipolar cells wrapped spirally around peripheral axons. Myelinating: single axon, compact myelin from ~100 membrane wraps. Non-myelinating: several axons nestle in Remak bundles (C fibres).',
+      fn:'Forms PNS myelin sheath enabling fast conduction. After axonal injury, Schwann cells dedifferentiate, proliferate, and form Bands of Büngner — tunnels guiding axonal regeneration. PNS nerves can regenerate; CNS cannot.',
+      fact:'Schwann cells are the key difference between PNS and CNS regeneration capacity. In peripheral nerve injury, axons can regrow ~1 mm/day along Schwann cell guidance tubes. In spinal cord injury, oligodendrocytes form an inhibitory scar — no regeneration.'},
+    diseases:['Guillain-Barré syndrome: autoimmune demyelination of peripheral nerves → ascending paralysis','Charcot-Marie-Tooth: hereditary peripheral neuropathy — Schwann cell/myelin gene mutations','Acoustic neuroma (vestibular schwannoma): Schwann cell tumour of CN VIII']}
+};
+
+const SYSTEMS = {
+  Cardiovascular:['heart'],
+  Respiratory:['lung'],
+  Digestive:['stomach','liver','small-intestine','large-intestine','pancreas','appendix'],
+  Nervous:['brain','pituitary'],
+  Endocrine:['thyroid','adrenal','pituitary','pancreas'],
+  Urinary:['kidney','bladder'],
+  'Lymphatic/Immune':['spleen','thymus'],
+  Integumentary:[],
+  Muscular:[]
+};
+
+const TIS_CATS = {
+  Epithelial:['simple-squamous','simple-cuboidal','simple-columnar','stratified-squamous','pseudostrat','transitional'],
+  Connective:['compact-bone','spongy-bone','hyaline-cart','fibrocartilage','dense-regular','blood'],
+  Muscle:['skeletal-muscle','cardiac-muscle','smooth-muscle'],
+  Nervous:['cns-neurons','pns']
+};
+
+// which SVG tzone data-tzone values correspond to each tissue highlight list
+const TIS_ZONE_MAP = {
+  lung:['lung'], heart:['heart'], kidney:['kidney'], bladder:['bladder'],
+  gi:['gi'], liver:['liver'], thyroid:['thyroid'], thymus:['thymus'],
+  spleen:['spleen'], brain:['brain'], bone:['bone'], muscle:['muscle'], skin:['skin']
+};
+let activeTab = 'skeleton';
+let selectedId = null;
+let activeSystem = null;
+let activeTissue = null;
+
+// ── Tab switching ──────────────────────────────────────────────
+function switchTab(tab, el) {
+  activeTab = tab;
+  document.querySelectorAll('.main-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+
+  document.getElementById('skel-layer').style.display = tab === 'skeleton' ? '' : 'none';
+  document.getElementById('org-layer').style.display  = tab === 'organs'   ? '' : 'none';
+  document.getElementById('tis-layer').style.display  = tab === 'tissues'  ? '' : 'none';
+
+  const legend = document.getElementById('legend');
+  legend.style.display = tab === 'skeleton' ? 'flex' : 'none';
+
+  buildSidebar(tab);
+
+  const sidebar = document.getElementById('sidebar');
+  sidebar.classList.toggle('open', tab === 'organs' || tab === 'tissues');
+
+  closePanel();
+  clearHighlights();
+  activeSystem = null;
+  activeTissue = null;
+}
+
+// ── Sidebar builder ────────────────────────────────────────────
+function buildSidebar(tab) {
+  const inner = document.getElementById('sidebar-inner');
+  inner.innerHTML = '';
+
+  if (tab === 'organs') {
+    const head = document.createElement('div');
+    head.className = 'sid-head';
+    head.textContent = 'Systems';
+    inner.appendChild(head);
+    Object.keys(SYSTEMS).forEach(sys => {
+      const btn = document.createElement('button');
+      btn.className = 'sys-btn';
+      btn.textContent = sys;
+      btn.onclick = () => setSystem(sys, btn);
+      inner.appendChild(btn);
+    });
+  }
+
+  if (tab === 'tissues') {
+    Object.entries(TIS_CATS).forEach(([cat, keys]) => {
+      const catDiv = document.createElement('div');
+      catDiv.className = 'tis-cat';
+      catDiv.textContent = cat;
+      inner.appendChild(catDiv);
+      keys.forEach(key => {
+        const t = TISSUES[key];
+        const btn = document.createElement('button');
+        btn.className = 'sys-btn';
+        btn.textContent = t.name.replace(' Epithelium','').replace(' Connective Tissue','').replace(' Muscle','');
+        btn.dataset.key = key;
+        btn.onclick = () => setTissue(key, btn);
+        inner.appendChild(btn);
+      });
+    });
+  }
+}
+
+// ── Organ system filter ────────────────────────────────────────
+function setSystem(sys, btn) {
+  activeSystem = sys;
+  document.querySelectorAll('.sys-btn').forEach(b => b.classList.remove('active-org'));
+  btn.classList.add('active-org');
+
+  const active = new Set(SYSTEMS[sys] || []);
+  document.querySelectorAll('#org-layer .organ').forEach(el => {
+    const id = el.dataset.id;
+    el.classList.toggle('dim', !active.has(id));
+    el.classList.remove('sel');
+  });
+  closePanel();
+}
+
+// ── Tissue selection ───────────────────────────────────────────
+function setTissue(key, btn) {
+  activeTissue = key;
+  document.querySelectorAll('.sys-btn').forEach(b => b.classList.remove('active-tis'));
+  btn.classList.add('active-tis');
+
+  const t = TISSUES[key];
+  clearTissueHighlights();
+
+  // light up relevant tissue zones
+  const zones = t.highlight || [];
+  document.querySelectorAll('#tis-layer .tzone').forEach(el => {
+    const z = el.dataset.tzone;
+    if (zones.includes(z)) {
+      el.setAttribute('fill-opacity', '0.40');
+      el.setAttribute('stroke', '#a78bfa');
+      el.setAttribute('stroke-width', '1.5');
+    }
+  });
+
+  openTissuePanel(key);
+}
+
+function clearTissueHighlights() {
+  document.querySelectorAll('#tis-layer .tzone').forEach(el => {
+    el.setAttribute('fill-opacity', '0');
+    el.removeAttribute('stroke');
+    el.removeAttribute('stroke-width');
+  });
+}
+
+// ── Clear all highlights ───────────────────────────────────────
+function clearHighlights() {
+  document.querySelectorAll('.bone,.organ').forEach(el => el.classList.remove('dim','sel'));
+  clearTissueHighlights();
+}
+
+// ── SVG click delegation ───────────────────────────────────────
+document.getElementById('body-svg').addEventListener('click', e => {
+  const el = e.target.closest('[data-id]');
+  if (!el) return;
+
+  if (activeTab === 'skeleton' && el.classList.contains('bone')) {
+    document.querySelectorAll('.bone.sel').forEach(b => b.classList.remove('sel'));
+    document.querySelectorAll(`[data-id="${el.dataset.id}"]`).forEach(b => b.classList.add('sel'));
+    openBonePanel(el.dataset.id);
+  }
+
+  if (activeTab === 'organs' && el.classList.contains('organ')) {
+    document.querySelectorAll('.organ.sel').forEach(o => o.classList.remove('sel'));
+    document.querySelectorAll(`[data-id="${el.dataset.id}"]`).forEach(o => o.classList.add('sel'));
+    openOrganPanel(el.dataset.id);
+  }
+});
+
+// ── Panel rendering ────────────────────────────────────────────
+function openBonePanel(id) {
+  const b = BONES[id];
+  if (!b) return;
+  const badgeCls = b.region === 'axial' ? 'axial' : 'append';
+  const badgeLbl = b.region === 'axial' ? 'Axial' : 'Appendicular';
+
+  document.getElementById('info-inner').innerHTML = `
+    <div class="p-name">${b.name}</div>
+    <span class="p-badge ${badgeCls}">${badgeLbl} · ${b.cls}</span>
+    ${sec('Functions')}
+    <ul style="margin:0 0 0 16px">${b.fns.map(f=>`<li class="p-body">${f}</li>`).join('')}</ul>
+    ${sec('Anatomical Features')}
+    ${tags(b.feats)}
+    ${sec('Cell Types Present')}
+    ${tags(b.cells)}
+    ${sec('Tissues Present')}
+    ${tags(b.tissues||[])}
+    ${spotlightHTML(b.spotlight)}
+    ${sec('Clinical Facts')}
+    ${b.facts.map(f=>`<div class="fact">${f}</div>`).join('')}
+  `;
+  openPanel();
+}
+
+function openOrganPanel(id) {
+  const o = ORGANS[id];
+  if (!o) return;
+
+  document.getElementById('info-inner').innerHTML = `
+    <div class="p-name">${o.name}</div>
+    <span class="p-badge org-b">${o.sys}</span>
+    ${sec('Functions')}
+    <ul style="margin:0 0 0 16px">${o.fns.map(f=>`<li class="p-body">${f}</li>`).join('')}</ul>
+    ${sec('Key Cell Types')}
+    ${tags(o.cells)}
+    ${sec('Tissue Composition')}
+    ${tags(o.tissues)}
+    ${spotlightHTML(o.spotlight)}
+    ${sec('Clinical Facts')}
+    ${o.facts.map(f=>`<div class="fact">${f}</div>`).join('')}
+  `;
+  openPanel();
+}
+
+function openTissuePanel(key) {
+  const t = TISSUES[key];
+  if (!t) return;
+
+  document.getElementById('info-inner').innerHTML = `
+    <div class="p-name">${t.name}</div>
+    <span class="p-badge tis-b">${t.cat} Tissue</span>
+    ${sec('Structure')}
+    <div class="p-body">${t.structure}</div>
+    ${sec('Found In')}
+    ${tags(t.locations)}
+    ${spotlightHTML(t.spotlight)}
+    ${sec('Associated Diseases')}
+    ${t.diseases.map(f=>`<div class="fact">${f}</div>`).join('')}
+  `;
+  openPanel();
+}
+
+// ── Panel helpers ──────────────────────────────────────────────
+function sec(label) {
+  return `<div class="p-sec">${label}</div>`;
+}
+function tags(arr) {
+  return `<div class="p-tags">${arr.map(t=>`<span class="p-tag">${t}</span>`).join('')}</div>`;
+}
+function spotlightHTML(s) {
+  if (!s) return '';
+  return `
+    ${sec('Featured Cell')}
+    <div class="spotlight-box">
+      <div class="spot-name">${s.name}</div>
+      <div class="spot-lin">${s.lin}</div>
+      <div class="spot-row"><span class="spot-lbl">Appearance</span><span class="spot-val">${s.look}</span></div>
+      <div class="spot-row"><span class="spot-lbl">Function</span><span class="spot-val">${s.fn}</span></div>
+      <div class="spot-fact">${s.fact}</div>
+    </div>
+  `;
+}
+
+function openPanel() {
+  document.getElementById('info-panel').classList.add('open');
+}
+function closePanel() {
+  document.getElementById('info-panel').classList.remove('open');
+  document.querySelectorAll('.bone.sel,.organ.sel').forEach(el => el.classList.remove('sel'));
+  selectedId = null;
+}
+
+// ── Init ───────────────────────────────────────────────────────
+buildSidebar('skeleton');
+
+</script>
+</body>
+</html>

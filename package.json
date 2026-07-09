@@ -1,0 +1,7 @@
+{
+  "name": "anatomy-app",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "npx serve . -p 5200 -s"
+  }
+}
